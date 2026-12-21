@@ -1,0 +1,201 @@
+<h2>💎 Open Video Controller (Crystal Pro) — v30.1.10</h2>
+<p>
+  <strong>Ultra-light Liquid Glass HTML5 Video &amp; Audio Controller for Mobile &amp; PC.</strong><br>
+  Engineered from the ground up for <strong>Firefox for Android</strong>, <strong>Chrome / Edge / Brave</strong>, and <strong>Desktop Browsers</strong> — bringing silky one-thumb touch gestures, a <strong>TLA+-Verified Smart Speed Arbitration Engine</strong>, a <strong>120Hz GPU-Isolated Glide Speed Slider (0.10x–16.00x)</strong> with instant live audio feedback, <strong>300% DRC Audio Booster</strong>, <strong>Voice Clarity</strong>, <strong>Zero-Spike Ear Protection</strong>, <strong>HTML5 &lt;audio&gt; Support</strong>, <strong>Time Markers</strong>, <strong>Zoom / Rotate / Mirror</strong>, <strong>Color Grades</strong>, <strong>A–B Loop</strong>, and a <strong>Screen-Off Sleep Timer</strong> to virtually every HTML5 media player on the web.
+</p>
+
+<blockquote>
+  <p>
+    🦊 <strong>Using Firefox on Android or PC?</strong> Install the official standalone MV3 add-on to unlock <strong>9 Liquid Glass Themes</strong>, <strong>3 Dock Sizes</strong>, <strong>Per-Site Rules</strong>, <strong>Per-Site Speed Memory</strong>, <strong>Custom CSS</strong>, <strong>Custom Modifier Shortcuts</strong>, <strong>Live Speed Deck</strong>, and <strong>JSON Backup/Restore</strong>:<br>
+    👉 <a href="https://addons.mozilla.org/firefox/addon/open_video_controller/" rel="noopener noreferrer"><strong>Open Video Controller on Firefox Add-ons (AMO)</strong></a>
+  </p>
+</blockquote>
+
+<hr>
+
+<h3>✨ Why Crystal Pro?</h3>
+<ul>
+  <li>🧠 <strong>Smart Speed Arbitration (VSC v0.11.2 Engine):</strong> Stops sites, ads, and seek events from silently resetting your playback speed, while intelligently adopting your manual clicks on native player speed menus and preserving YouTube's native <code>2x</code> press-and-hold without fighting.</li>
+  <li>🧊 <strong>Crystal Dewdrop Pro 120Hz UI:</strong> Rimless liquid-glass floating pill with GPU-isolated speed HUD that auto-fades when idle, stays out of subtitles, and adapts cleanly to Fullscreen, Shadow DOM players, <code>&lt;dialog&gt;</code> modals, Dark Reader, and mobile soft keyboards.</li>
+  <li>📱 <strong>Physics Reels &amp; Shorts Engine:</strong> Tracks vertical swipe feeds (<strong>YouTube Shorts, Facebook Reels, Instagram, X/Twitter, Reddit</strong>) smoothly without flickering or blocking native swipe gestures.</li>
+  <li>🎧 <strong>Zero-Spike Headphone Safety:</strong> Instant 0ms volume guard stops YouTube/Reels from blasting 100% volume for a split second when switching videos at low volume (even at 1%).</li>
+  <li>🔊 <strong>300% Studio Audio Booster + Voice Clarity + &lt;audio&gt; Dock:</strong> Built-in WebAudio Dynamic Range Compressor (DRC) prevents harsh clipping at high boost, enhances spoken dialogue, and works on HTML5 podcasts &amp; background web audio players too.</li>
+  <li>🛡️ <strong>100% Clean, Private &amp; Zero-Monkey-Patch:</strong> <code>@grant none</code>, zero <code>innerHTML</code>/<code>eval</code> (Trusted Types &amp; strict CSP safe), zero console noise, zero tracking, and dormant on pages without media.</li>
+</ul>
+
+<hr>
+
+<h3>👆 Touch &amp; Mouse Controls (Floating Pill)</h3>
+<p>Pill layout: <code>[ ⏪ Rewind | ▶️ Play/Pause | 1.00× Speed | ⏩ Forward | ⚙️ Settings ]</code> — drag anywhere on the pill to reposition (with magnetic corner snap!).</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Button</th>
+      <th>Single Tap / Click</th>
+      <th>Hold / Slide / Wheel Gesture</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>⏪ Rewind</strong></td>
+      <td>Rewind by Skip Step (default <code>10s</code>)</td>
+      <td><strong>Hold:</strong> Open Quick-Skip menu (<code>−5s</code> to <code>−60s</code>)</td>
+    </tr>
+    <tr>
+      <td><strong>▶️ Play / Pause</strong></td>
+      <td>Play / Pause (or Replay when ended)</td>
+      <td><strong>Hold:</strong> Reset pill back to default video corner</td>
+    </tr>
+    <tr>
+      <td><strong>⚡ Speed (<code>1.00×</code>)</strong></td>
+      <td>Open 3-row Preset + Custom Speed menu</td>
+      <td>
+        <strong>Slide Up/Down:</strong> Silky 120Hz Glide Speed (<code>0.10× – 16.00×</code>) with instant live audio &amp; magnetic snaps<br>
+        <strong>Mouse Wheel:</strong> Fine adjust <code>±0.05×</code> (<code>Shift + Wheel</code>: <code>±0.10×</code>)<br>
+        <strong>Hold:</strong> Toggle between <code>1.00×</code> and your Fast / last custom speed
+      </td>
+    </tr>
+    <tr>
+      <td><strong>⏩ Forward</strong></td>
+      <td>Forward by Skip Step (default <code>10s</code>)</td>
+      <td><strong>Hold:</strong> Open Quick-Skip menu (<code>+5s</code> to <code>+60s</code>)</td>
+    </tr>
+    <tr>
+      <td><strong>⚙️ Settings</strong></td>
+      <td>Open 3-Tab Bento Settings + Live ETA</td>
+      <td><strong>Hold &amp; Release:</strong> Temporary Speed Boost (<code>2.0×</code>, or <code>1.5×</code> current speed when already ≥ <code>2×</code>)</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr>
+
+<h3>🎛️ 3-Tab Bento Settings Menu</h3>
+<ul>
+  <li>
+    <strong>Top Bar Quick Actions:</strong>
+    <ul>
+      <li><strong>Live Remaining Time (ETA):</strong> Tap the time badge to see exact real-world time remaining adjusted for your current playback speed.</li>
+      <li><strong><code>↺</code> Reset All:</strong> One-tap reset back to <code>1.00×</code>, <code>100%</code> volume, normal zoom/rotation, and no filters (glows cyan whenever any setting or marker is active).</li>
+      <li><strong>Picture-in-Picture (PiP)</strong>, <strong>Reset Pill Position</strong>, and <strong>Hide Controller</strong>.</li>
+    </ul>
+  </li>
+  <li>
+    <strong>Tab 1 — Audio &amp; Loop:</strong>
+    <ul>
+      <li><strong>A–B Section Loop &amp; Time Markers:</strong> Set Point <code>A</code>, Set Point <code>B</code>, loop seamlessly, or drop a quick <strong>Time Marker</strong> (<code>;</code>) and jump/return (<code>'</code>) in one tap.</li>
+      <li><strong>300% Boost &amp; Voice Clarity:</strong> Independent toggles with automatic CORS detection + smooth <code>0%–300%</code> volume slider &amp; smart Mute/Unmute memory.</li>
+    </ul>
+  </li>
+  <li>
+    <strong>Tab 2 — Visuals:</strong>
+    <ul>
+      <li><strong>Aspect, Rotate &amp; Mirror:</strong> <code>Fit</code> / <code>Fill</code> / <code>Stretch</code>, <code>90°</code> step rotation (<code>0° / 90° / 180° / 270°</code>), horizontal Mirror flip, and <code>50%–300%</code> Zoom slider (tap percentage to reset to <code>100%</code>).</li>
+      <li><strong>1-Tap Color Grades &amp; Fine Filters:</strong> Presets (<code>Off</code>, <code>Dim</code>, <code>Vivid</code>, <code>B&amp;W</code>, <code>Warm</code>) plus individual sliders for <em>Brightness, Contrast, Saturate, Grayscale, Sepia, Invert,</em> and <em>Hue-Rotate</em>.</li>
+    </ul>
+  </li>
+  <li>
+    <strong>Tab 3 — Engine:</strong>
+    <ul>
+      <li><strong>Default Speed, Fast Speed &amp; Skip Step:</strong> Customize startup speed (<code>0.1×–16×</code>), Fast toggle speed (<code>G</code>), and seek jump seconds (<code>1s–600s</code>).</li>
+      <li><strong>On Video End:</strong> Choose <code>Off</code>, <code>Loop</code>, or <code>Next</code> (auto-advances on YouTube).</li>
+      <li><strong>Smart Sleep Timer:</strong> Presets (<code>15m</code>, <code>30m</code>, <code>60m</code>) or <strong>Custom (<code>1–600</code> min)</strong> with a gentle 5-second audio fade-out before pausing — works even with screen off on playlists.</li>
+      <li><strong>Toggles:</strong> <em>Smart Rate Lock</em>, <em>Remember Speed</em>, <em>HTML5 &lt;audio&gt; Support</em>, <em>Start Hidden</em>, <em>Pin Inside Screen</em>, and <em>PC Keyboard Shortcuts</em>.</li>
+    </ul>
+  </li>
+</ul>
+
+<hr>
+
+<h3>⌨️ PC Keyboard Shortcuts</h3>
+<p><em>Automatically disabled while typing in search bars, comments, or IME / phonetic input fields (can be toggled off in <strong>Settings → Engine</strong>; fully customizable with modifier chords in the Firefox Add-on).</em></p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Key</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><kbd>[</kbd> or <kbd>S</kbd></td>
+      <td>Decrease speed by <code>0.10×</code> (cleanly snaps across <code>1.00×</code>)</td>
+    </tr>
+    <tr>
+      <td><kbd>]</kbd> or <kbd>D</kbd></td>
+      <td>Increase speed by <code>0.10×</code> (cleanly snaps across <code>1.00×</code>)</td>
+    </tr>
+    <tr>
+      <td><kbd>\</kbd> or <kbd>R</kbd></td>
+      <td>Toggle between <code>1.00×</code> and last custom / Fast speed</td>
+    </tr>
+    <tr>
+      <td><kbd>G</kbd></td>
+      <td>Toggle Fast / Preferred speed (default <code>1.80×</code> ↔ <code>1.00×</code>)</td>
+    </tr>
+    <tr>
+      <td><kbd>Z</kbd> / <kbd>X</kbd> <em>(or <kbd>←</kbd> / <kbd>→</kbd> outside YouTube)</em></td>
+      <td>Rewind / Forward by Skip Step</td>
+    </tr>
+    <tr>
+      <td><kbd>;</kbd> / <kbd>'</kbd></td>
+      <td>Set Time Marker / Jump to Marker (press again to return)</td>
+    </tr>
+    <tr>
+      <td><kbd>Space</kbd> <em>(outside YouTube)</em></td>
+      <td>Play / Pause active video</td>
+    </tr>
+    <tr>
+      <td><kbd>P</kbd></td>
+      <td>Toggle Picture-in-Picture (PiP)</td>
+    </tr>
+    <tr>
+      <td><kbd>H</kbd> or <kbd>V</kbd></td>
+      <td>Hide / Show controller pill</td>
+    </tr>
+    <tr>
+      <td><kbd>Esc</kbd></td>
+      <td>Close any open Crystal Pro menu</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr>
+
+<h3>🌐 Supported Browsers &amp; Sites</h3>
+<ul>
+  <li><strong>Mobile:</strong> Firefox for Android (Official MV3 Add-on / Tampermonkey / Violentmonkey), Kiwi / Lemur / Edge / Quetta / Safari Userscripts.</li>
+  <li><strong>Desktop:</strong> Firefox, Chrome, Edge, Brave, Opera, Vivaldi, Safari (Official Add-on / Tampermonkey / Violentmonkey).</li>
+  <li><strong>Site-Aware Precision:</strong> YouTube (Desktop, Mobile, Shorts &amp; Embeds), Facebook (Feed, Watch &amp; Reels), Netflix (native player seek API + skips preview billboards), Amazon Prime Video, Dailymotion, Frame.io, Reddit (Shadow DOM players), Instagram, X/Twitter, Twitch, Vimeo, Bilibili, HTML5 podcasts/audio, embedded iframes, and direct MP4/WebM links.</li>
+</ul>
+
+<details>
+  <summary><strong>🆕 What's New in v30.1.10 (Latest Release)</strong></summary>
+  <ul>
+    <li><strong>120Hz GPU-Isolated Glide Speed Slider:</strong> Speed digits now render on their own isolated GPU layer with zero pill repaint or layout shift during slides, passive Android APZ touch handling, and instant <code>0ms</code>-start live audio updates every <code>110ms</code> plus exact finger-pause settle — tested at 55fps over 19-second marathon glides on Android Firefox.</li>
+    <li><strong>Smart Speed Arbitration (VSC v0.11.2 Pure Engine):</strong> TLA+-verified arbiter + intent classifier blocks autonomous site/seek resets and hostile echo loops while respecting manual native menu changes and YouTube's <code>2x</code> press-and-hold.</li>
+    <li><strong>Crystal Dewdrop Pro UI &amp; 9 Add-on Themes:</strong> Rimless liquid-glass pill with individual crystal droplet buttons, theme-aware snap highlights (including Frosted Ceramic light mode), 3 Dock Sizes, Per-Site Rules, Per-Site Speed Memory, Custom CSS, and JSON Backup/Restore in the Firefox Add-on.</li>
+    <li><strong>HTML5 <code>&lt;audio&gt;</code>, Time Markers &amp; Background-Tab Wakeup:</strong> Control podcasts and hidden web audio players, drop/jump Time Markers (<code>;</code> / <code>'</code>), and enjoy instant wakeup when installing or switching back from background tabs.</li>
+    <li><strong>Zoom Overflow Fix:</strong> Zooming up to <code>300%</code> now stays cleanly locked without thrashing active video detection on mobile players.</li>
+  </ul>
+</details>
+
+<details>
+  <summary><strong>❓ Quick FAQ &amp; Tips</strong></summary>
+  <ul>
+    <li><strong>Why does Boost show <code>CORS</code> on some third-party sites?</strong> Some websites stream video from a separate domain without <code>crossOrigin</code> audio headers; browsers block WebAudio processing on those streams for security, so Crystal Pro safely keeps normal <code>0%–100%</code> volume instead of muting playback.</li>
+    <li><strong>Accidentally hid the pill?</strong> Press <kbd>H</kbd> or <kbd>V</kbd> on PC, tap <strong>Show/Hide</strong> in the Firefox Add-on popup, or switch/reload the video on mobile.</li>
+    <li><strong>Multiple videos on one page?</strong> Simply tap/click the video you want to control — Crystal Pro switches to it immediately.</li>
+  </ul>
+</details>
+
+<hr>
+
+<p>
+  ❤️ <strong>Author:</strong> Nasimul Hasan Maruf &nbsp;|&nbsp;
+  <strong>License:</strong> GPL-3.0 &nbsp;|&nbsp;
+  <a href="https://www.facebook.com/nasimulhasan.maruf" rel="noopener noreferrer">Facebook</a> &nbsp;|&nbsp;
+  <a href="mailto:nh.nasimul@gmail.com">Support Email</a>
+</p>
