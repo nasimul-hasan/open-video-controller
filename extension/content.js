@@ -4,7 +4,7 @@
 // @version      30.1.10
 // @author       Nasimul Hasan Maruf
 // @description  Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC: TLA+-Verified Pure Speed Arbitration (VSC), Physics Reels Engine, Glide Speed Slider (0.1x-16x), 300% DRC Audio Booster, Voice Clarity, Time Markers, A-B Loop, Sleep Timer, Zoom/Rotate/Flip, Color Grades, Netflix/YouTube/Prime Handlers, Live ETA, PiP & Shortcuts.
-// @homepageURL  https://www.facebook.com/nasimulhasan.maruf
+// @homepageURL  https://github.com/nasimul-hasan/open-video-controller
 // @supportURL   mailto:nh.nasimul@gmail.com
 // @license      GPL-3.0
 // @icon         data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23e8f6ff'/><stop offset='50' stop-color='%234aa3ff'/><stop offset='100' stop-color='%230062ec'/></linearGradient></defs><rect width='128' height='128' rx='29' fill='url(%23g)'/><path d='M36 42a44 44 0 0 1 70 42' fill='none' stroke='%23003bb8' stroke-width='11' stroke-linecap='round' opacity='.55'/><polygon points='30,36 74,64 30,92' fill='%23fff'/><line x1='52' y1='86' x2='90' y2='54' stroke='%23fff' stroke-width='7' stroke-linecap='round'/><circle cx='52' cy='86' r='9' fill='%230066eb' stroke='%23fff' stroke-width='4'/></svg>

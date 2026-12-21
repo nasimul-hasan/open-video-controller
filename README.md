@@ -92,4 +92,4 @@ Pull Requests and bug reports are very welcome! Before opening a PR, please chec
 
 - **Author:** Nasimul Hasan Maruf
 - **Email:** nh.nasimul@gmail.com
-- **Facebook:** https://www.facebook.com/nasimulhasan.maruf
+- **GitHub:** https://github.com/nasimul-hasan/open-video-controller
