@@ -278,13 +278,48 @@
     .dev-links a { color: var(--accent); text-decoration: none; font-weight: 600; }
     .dev-links a.review-link { color: #fbbf24; }
     .dev-links a:hover { text-decoration: underline; }
-    .theme-list { display: flex; flex-direction: column; gap: 5.5px; }
+    .site-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 5.5px 8px; margin-bottom: 7px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .site-bar.visible { display: flex; }
+    .site-bar-info { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }
+    .site-bar-dot { font-size: 11px; flex-shrink: 0; }
+    .site-bar-host {
+      font-size: 11.5px; font-weight: 700; color: #f8fafc;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .site-bar-rate {
+      font-size: 10px; font-weight: 750; color: #7dd3fc; flex-shrink: 0;
+      padding: 1.5px 5.5px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16); border: 0.5px solid rgba(56, 189, 248, 0.35);
+      font-variant-numeric: tabular-nums;
+    }
+    .site-bar-acts { display: flex; gap: 4px; flex-shrink: 0; }
+    .site-bar-btn {
+      padding: 3.5px 7px; border-radius: 7px; font-size: 10.5px; font-weight: 700;
+      border: 1px solid rgba(56, 189, 248, 0.38); background: rgba(56, 189, 248, 0.16);
+      color: #bae6fd; cursor: pointer; transition: 0.12s; white-space: nowrap;
+    }
+    .site-bar-btn:active { transform: scale(0.94); }
+    .site-bar-btn.danger {
+      border-color: rgba(251, 113, 133, 0.42); background: rgba(244, 63, 94, 0.15); color: #fda4af;
+    }
+    .site-bar-btn.ok {
+      border-color: rgba(48, 209, 88, 0.48); background: rgba(48, 209, 88, 0.18); color: #86efac;
+    }
+    .theme-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5.5px; }
     .theme-item {
-      display: flex; align-items: center; gap: 9px; width: 100%;
-      padding: 6.5px 9px; border-radius: 11px; text-align: left;
+      display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 100%;
+      padding: 7px 8px; border-radius: 11px; text-align: left;
       border: 1px solid var(--border); background: rgba(255, 255, 255, 0.035);
       color: var(--text); cursor: pointer; transition: 0.14s;
     }
+    .theme-item.theme-featured {
+      grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 9px; padding: 7px 9px;
+    }
+    .theme-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
     .theme-item:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.22); }
     .theme-item.active {
       background: rgba(56, 189, 248, 0.14);
@@ -328,12 +363,12 @@
     .sw-classic .sw-dot:last-child { background: #32d74b; }
     .sw-classic .sw-mid { border-radius: 6px; background: rgba(14,116,194,.46); border-color: rgba(125,218,255,.68); }
     .theme-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-    .theme-name { font-size: 12px; font-weight: 700; color: #fff; }
-    .theme-desc { font-size: 10px; color: var(--muted); }
+    .theme-name { font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .theme-desc { font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .theme-check {
-      width: 18px; height: 18px; border-radius: 999px; flex-shrink: 0;
+      width: 17px; height: 17px; border-radius: 999px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 800; color: #082032;
+      font-size: 10.5px; font-weight: 800; color: #082032;
       background: var(--accent); opacity: 0; transform: scale(0.6); transition: 0.14s;
     }
     .theme-item.active .theme-check { opacity: 1; transform: scale(1); }
@@ -362,7 +397,20 @@
     </div>
     <div class="head-right">
       <button type="button" class="power-btn" id="powerToggleBtn" title="Enable or Pause Extension Globally">⏻ ON</button>
-      <span class="badge">v30.1.10</span>
+      <span class="badge">v30.2.4</span>
+    </div>
+  </div>
+
+  <!-- 1-TAP CURRENT SITE BAR (ZERO EXTRA PERMISSIONS) -->
+  <div class="site-bar" id="currentSiteBar">
+    <div class="site-bar-info">
+      <span class="site-bar-dot">🌐</span>
+      <span class="site-bar-host" id="curSiteHost">—</span>
+      <span class="site-bar-rate" id="curSiteRate">1.00×</span>
+    </div>
+    <div class="site-bar-acts">
+      <button type="button" class="site-bar-btn" id="curSitePinBtn" title="Pin current speed for this website">⚡ Pin</button>
+      <button type="button" class="site-bar-btn danger" id="curSiteToggleBtn" title="Disable or enable OVC on this website">🚫 Disable</button>
     </div>
   </div>
 
@@ -396,77 +444,69 @@
     <div class="card">
       <div class="card-title">Appearance (Synced Globally Across All Sites)</div>
       <div class="theme-list" id="themeList">
-        <button type="button" class="theme-item active" data-theme="dewdrop">
+        <button type="button" class="theme-item theme-featured active" data-theme="dewdrop">
           <span class="theme-swatch sw-dewdrop"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
           <span class="theme-meta">
             <span class="theme-name">Crystal Dewdrop Pro · Default</span>
-            <span class="theme-desc">Rimless curved glass edge + crystal droplet buttons (120Hz)</span>
+            <span class="theme-desc">Rimless curved glass edge + droplet buttons (120Hz)</span>
           </span>
           <span class="theme-check">✓</span>
         </button>
         <button type="button" class="theme-item" data-theme="hydro">
-          <span class="theme-swatch sw-hydro"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+          <span class="theme-top"><span class="theme-swatch sw-hydro"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
           <span class="theme-meta">
-            <span class="theme-name">Borderless Liquid Glass</span>
-            <span class="theme-desc">Ultra-clean open glass capsule without individual rings</span>
+            <span class="theme-name">Borderless Glass</span>
+            <span class="theme-desc">Open ringless liquid pill</span>
           </span>
-          <span class="theme-check">✓</span>
         </button>
         <button type="button" class="theme-item" data-theme="prism">
-          <span class="theme-swatch sw-prism"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+          <span class="theme-top"><span class="theme-swatch sw-prism"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Iridescent Prism</span>
-            <span class="theme-desc">Clear water glass with sky-to-rose rainbow rim</span>
+            <span class="theme-desc">Sky-to-rose rainbow rim</span>
           </span>
-          <span class="theme-check">✓</span>
         </button>
         <button type="button" class="theme-item" data-theme="vision">
-          <span class="theme-swatch sw-vision"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+          <span class="theme-top"><span class="theme-swatch sw-vision"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
           <span class="theme-meta">
-            <span class="theme-name">Vision Smoked Glass</span>
-            <span class="theme-desc">Deeper smoked glass capsule for maximum contrast</span>
+            <span class="theme-name">Vision Smoked</span>
+            <span class="theme-desc">Deep smoked contrast</span>
           </span>
-          <span class="theme-check">✓</span>
         </button>
         <button type="button" class="theme-item" data-theme="obsidian">
-          <span class="theme-swatch sw-obsidian"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+          <span class="theme-top"><span class="theme-swatch sw-obsidian"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Obsidian Titanium</span>
-            <span class="theme-desc">Matte carbon &amp; warm champagne gold</span>
+            <span class="theme-desc">Matte carbon &amp; gold</span>
           </span>
-          <span class="theme-check">✓</span>
         </button>
         <button type="button" class="theme-item" data-theme="ceramic">
-          <span class="theme-swatch sw-ceramic"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+          <span class="theme-top"><span class="theme-swatch sw-ceramic"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Frosted Ceramic</span>
-            <span class="theme-desc">Airy light-mode frosted porcelain &amp; ocean blue</span>
+            <span class="theme-desc">Light porcelain &amp; blue</span>
           </span>
-          <span class="theme-check">✓</span>
         </button>
         <button type="button" class="theme-item" data-theme="cinema">
-          <span class="theme-swatch sw-cinema"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+          <span class="theme-top"><span class="theme-swatch sw-cinema"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Cinema Studio</span>
-            <span class="theme-desc">Reference monitor matte · warm tungsten amber</span>
+            <span class="theme-desc">Monitor matte &amp; amber</span>
           </span>
-          <span class="theme-check">✓</span>
         </button>
         <button type="button" class="theme-item" data-theme="aurora">
-          <span class="theme-swatch sw-aurora"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+          <span class="theme-top"><span class="theme-swatch sw-aurora"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Aurora Prism</span>
-            <span class="theme-desc">Iridescent ocean-aqua &amp; sunset glass</span>
+            <span class="theme-desc">Ocean-aqua &amp; sunset</span>
           </span>
-          <span class="theme-check">✓</span>
         </button>
         <button type="button" class="theme-item" data-theme="classic">
-          <span class="theme-swatch sw-classic"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+          <span class="theme-top"><span class="theme-swatch sw-classic"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Classic Crystal</span>
-            <span class="theme-desc">Nostalgic Crystal Pro rounded pill look</span>
+            <span class="theme-desc">Nostalgic Crystal Pro</span>
           </span>
-          <span class="theme-check">✓</span>
         </button>
       </div>
     </div>
@@ -557,6 +597,16 @@
         <div class="seg-bar" id="speedScopeGroup">
           <button type="button" class="seg-opt active" data-scope="site">Per-Site</button>
           <button type="button" class="seg-opt" data-scope="global">Global</button>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <span class="label">Volume Memory Scope</span>
+          <span class="sub-label">Global (default) or separate volume per website (1–100%)</span>
+        </div>
+        <div class="seg-bar" id="volScopeGroup">
+          <button type="button" class="seg-opt active" data-vscope="global">Global</button>
+          <button type="button" class="seg-opt" data-vscope="site">Per-Site</button>
         </div>
       </div>
       <div class="row">
@@ -867,6 +917,33 @@
         <div class="key-pair">
           <input type="text" id="key_mute" class="key-input" readonly>
           <input type="text" id="key_muteAlt" class="key-input" readonly>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <span class="label">Screenshot (PNG)</span>
+          <span class="warn-note">Video only · includes filters</span>
+        </div>
+        <div class="key-pair">
+          <input type="text" id="key_screenshot" class="key-input" readonly>
+          <input type="text" id="key_screenshotAlt" class="key-input" readonly>
+        </div>
+      </div>
+
+      <div class="row">
+        <span class="label">Frame Step Back (−1f)</span>
+        <div class="key-pair">
+          <input type="text" id="key_frameBack" class="key-input" readonly>
+          <input type="text" id="key_frameBackAlt" class="key-input" readonly>
+        </div>
+      </div>
+
+      <div class="row">
+        <span class="label">Frame Step Forward (+1f)</span>
+        <div class="key-pair">
+          <input type="text" id="key_frameFwd" class="key-input" readonly>
+          <input type="text" id="key_frameFwdAlt" class="key-input" readonly>
         </div>
       </div>
     </div>
