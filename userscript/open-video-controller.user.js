@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Open Video Controller (Crystal Pro): Speed, 300% Booster, Zoom [Mobile & PC]
 // @namespace    https://your.namespace
-// @version      30.1.10
+// @version      30.2.4
 // @author       Nasimul Hasan Maruf
-// @description  Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC: TLA+-Verified Pure Speed Arbitration (VSC), Physics Reels Engine, Glide Speed Slider (0.1x-16x), 300% DRC Audio Booster, Voice Clarity, Time Markers, A-B Loop, Sleep Timer, Zoom/Rotate/Flip, Color Grades, Netflix/YouTube/Prime Handlers, Live ETA, PiP & Shortcuts.
+// @description  Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC: TLA+-Verified Pure Speed Arbitration (VSC), Physics Reels Engine, 120Hz Glide Speed Slider (0.1x-16x), Raw 300% Audio Booster, Audio Profiles (Voice/Night/Bass) & Mono, 1-Tap Snapshot, Frame Step, Precise A-B Loop, Time Markers, Sleep Timer (incl. End of Video), Auto-Fit Rotate/Zoom, Color Grades, Live ETA, PiP & Shortcuts.
 // @homepageURL  https://github.com/nasimul-hasan/open-video-controller
 // @supportURL   mailto:nh.nasimul@gmail.com
 // @license      GPL-3.0
@@ -85,7 +85,9 @@ const ICONS = {
   volOff: 'M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z',
   bolt: 'M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66l.1-.16C8.51 10.89 10.45 7.49 13 3h1l-1 7h3.51c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z',
   mic: 'M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z',
-  bookmark: 'M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z'
+  bookmark: 'M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z',
+  camera: 'M4 7a2 2 0 0 1 2-2h2.2l1.2-1.5A1.5 1.5 0 0 1 10.6 3h2.8a1.5 1.5 0 0 1 1.2.5L15.8 5H18a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-2a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z',
+  mono: 'M12 3a7 7 0 0 0-7 7v4a3 3 0 0 0 3 3h1v-6H7v-1a5 5 0 0 1 10 0v1h-2v6h1a3 3 0 0 0 3-3v-4a7 7 0 0 0-7-7Zm0 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z'
 };
 
 /* ============================================================================
@@ -790,8 +792,8 @@ class MobileVideoController {
       manualOffset: null, isCurrentVideoReels: false, hasPendingReelsBridge: false, lastSlideContainer: null,
       needsSlideSettle: false, isPageSwiping: false, isGliding: false, _inGlideEnd: false, _lastAutoSettle: '', _lastWheelGlide: 0, memoryGraceGen: 0, candRetryCount: 0,
       mode: 'idle', suppressTapUntil: 0, _abortGesture: null, _abortDrag: null, activeTab: 'audio',
-      isTicking: false, isTickingDrag: false, isTickingSlider: false, boosterEnabled: false, voiceClarity: false,
-      sleepMins: 0, sleepEndAt: 0, _sleepFadeSpan: 5000, _sleepFading: false, _sleepRestore: null,
+      isTicking: false, isTickingDrag: false, isTickingSlider: false, boosterEnabled: false, voiceClarity: false, audioProfile: 'off', monoAudio: false,
+      sleepMins: 0, sleepEndAt: 0, sleepEndOfVideo: false, _sleepFadeSpan: 5000, _sleepFading: false, _sleepRestore: null,
       isTempSpeedBoost: false, isInternalChange: false, lastRealUserEvent: Date.now(), longPressDirection: 0,
       lastSnappedValue: null, lastCustomRateBeforeReset: 1.8, _speedBeforeReset: null, _hasSessionSpeed: false, _sessionRate: 1.0, _hasSavedRate: false,
       _initRateApplied: new WeakMap(), _initObservedSrc: new WeakMap(), _nativeTempHold: false, _lastKeySig: '',
@@ -804,7 +806,8 @@ class MobileVideoController {
       dragData: { isDragging: false, pointerId: null }, sliderData: { isSliding: false },
       touchSwipeData: { tracking: false, startX: 0, startY: 0, lastEndTime: 0 },
       abLoop: { a: null, b: null, active: false },
-      marker: { time: null, returnTo: null }
+      marker: { time: null, returnTo: null },
+      _recentMediaUrls: [], _mediaPerfObs: null
     });
     if (document.readyState !== 'loading') this._purgeDeadOrphans();
     document.addEventListener('mvc-ping', e => e.preventDefault(), true);
@@ -834,6 +837,7 @@ class MobileVideoController {
     this.loadSettings();
     this.attachEarlyHooks();
     this._attachWakeHooks();
+    this._initMediaUrlObserver();
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => this.safeInit(), { once: true });
     } else {
@@ -1134,7 +1138,7 @@ class MobileVideoController {
   }
 
   _shouldIgnoreMedia(v, rect = null) {
-    if (!v) return true;
+    if (!v || v.dataset?.mvcSnapClone) return true;
     const h = location.hostname;
     if (v.tagName === 'VIDEO') {
       if ((h.includes('youtube.com') || h.includes('youtube-nocookie.com')) && (v.classList?.contains('video-thumbnail') || v.parentElement?.classList?.contains('ytp-ad-player-overlay'))) return true;
@@ -1196,7 +1200,7 @@ class MobileVideoController {
       if (!this.isUIBuilt) this.wakeUpUI();
       if (e.type !== 'volumechange' && e.type !== 'ended' && e.type !== 'loadstart') {
         this._applyInitialSpeedIfNeeded(v, e.type);
-        if (this.sharedAudioCtx?.state === 'suspended' && (this.audioNodes.get(v) || this.boosterEnabled || this.voiceClarity)) {
+        if (this.sharedAudioCtx?.state === 'suspended' && (this.audioNodes.get(v) || this.boosterEnabled || this.voiceClarity || this.audioProfile !== 'off' || this.monoAudio)) {
           this.sharedAudioCtx.resume().catch(() => {});
         }
       }
@@ -1447,8 +1451,10 @@ class MobileVideoController {
       if (document.hidden) {
         this.abortActiveGesture();
         this._endNativeTempHold();
+        this._stopABRaf();
         return;
       }
+      if (this.abLoop.active && this.activeVideo) this._syncABRaf();
       if (this.sleepEndAt > 0) {
         if (Date.now() >= this.sleepEndAt) this._finishSleepTimer();
         else if (!this._sleepFading && Date.now() >= this.sleepEndAt - 5000) this._startSleepFade();
@@ -1554,7 +1560,9 @@ class MobileVideoController {
     this.attachEventListeners();
     this._attachNavHooks();
     this.videoResizeObserver = new ResizeObserver(() => {
-      this._detCache = null; this._pinCache = null; this.throttledPositionOnVideo();
+      this._detCache = null; this._pinCache = null;
+      if (this.settings.transform?.ratio === 'fit' && Math.abs(this.settings.transform?.rotation || 0) % 180 === 90) this.applyVideoTransform();
+      this.throttledPositionOnVideo();
     });
   }
 
@@ -2181,10 +2189,10 @@ class MobileVideoController {
 
   updateStatusLED() {
     const t = this.settings.transform;
-    const fx = this.boosterEnabled || this.voiceClarity || this.abLoop.active ||
+    const fx = this.boosterEnabled || this.voiceClarity || this.audioProfile !== 'off' || this.monoAudio || this.abLoop.active ||
       t.ratio !== 'fit' || t.zoom !== 1 || t.rotation !== 0 || t.flipX ||
       Object.keys(this.settings.filters).length > 0;
-    if (this.ui.statusLed) this.ui.statusLed.classList.toggle('mvc-led-on', fx || this.sleepEndAt > 0);
+    if (this.ui.statusLed) this.ui.statusLed.classList.toggle('mvc-led-on', fx || this.sleepEndAt > 0 || this.sleepEndOfVideo);
     if (this.ui.resetAllBtn) {
       const spdDiff = Boolean(this.activeVideo && Math.abs(this.activeVideo.playbackRate - 1.0) > 0.02);
       const volDiff = Boolean((this.settings.hasCustomVol && this.settings.volume !== 100) || (this._userMuted && this.activeVideo?.muted));
@@ -2211,12 +2219,15 @@ class MobileVideoController {
     this.applyVideoFilters();
     this.boosterEnabled = false;
     this.voiceClarity = false;
+    this.audioProfile = 'off';
+    this.monoAudio = false;
     if (v) {
       const nd = this.audioNodes.get(v);
       if (nd?.gainNode) this._setGainValue(nd, 1);
       if (nd?.hp && nd?.vocal && this.sharedAudioCtx) {
         const now = this.sharedAudioCtx.currentTime;
         nd.hp.frequency.setTargetAtTime(10, now, 0.02);
+        if (nd.bass) nd.bass.gain.setTargetAtTime(0, now, 0.02);
         nd.vocal.gain.setTargetAtTime(0, now, 0.02);
       }
       this._syncAudioRouting(v);
@@ -2254,7 +2265,26 @@ class MobileVideoController {
     this.showToast('📍 Reset to default corner');
   }
 
+  _stopABRaf() {
+    if (this.timers.abRaf) { cancelAnimationFrame(this.timers.abRaf); this.timers.abRaf = null; }
+  }
+
+  _syncABRaf() {
+    this._stopABRaf();
+    if (!this.abLoop.active || !this.activeVideo || document.hidden) return;
+    const tick = () => {
+      const v = this.activeVideo;
+      if (!this.abLoop.active || !v?.isConnected || document.hidden) { this.timers.abRaf = null; return; }
+      if (!v.paused && !v.seeking && this.abLoop.a != null && this.abLoop.b != null) {
+        if (v.currentTime >= this.abLoop.b || v.currentTime < this.abLoop.a - 0.15) this.seekToTime(v, this.abLoop.a);
+      }
+      this.timers.abRaf = requestAnimationFrame(tick);
+    };
+    this.timers.abRaf = requestAnimationFrame(tick);
+  }
+
   resetABLoopState() {
+    this._stopABRaf();
     this.abLoop = { a: null, b: null, active: false };
     if (this.ui.abSetA) this.ui.abSetA.textContent = 'Set A';
     if (this.ui.abSetB) this.ui.abSetB.textContent = 'Set B';
@@ -2264,8 +2294,17 @@ class MobileVideoController {
   }
 
   setSleepTimer(mins, forceSet = false) {
+    if (mins === 'end') {
+      const wasEnd = this.sleepEndOfVideo;
+      this._cancelSleepTimer(true);
+      this.sleepEndOfVideo = forceSet ? true : !wasEnd;
+      this._syncSleepUI?.(); this.updateStatusLED(); this.refreshTelemetry();
+      this.showToast(this.sleepEndOfVideo ? '⏰ Sleep Timer: End of Video' : '⏰ Sleep Timer: OFF');
+      return;
+    }
     const m = Math.round(Number(mins));
     this._cancelSleepTimer(false);
+    this.sleepEndOfVideo = false;
     if (!m || m < 1 || (!forceSet && m === this.sleepMins)) {
       this.sleepMins = 0;
       this.toggleTimeUpdateListener();
@@ -2315,6 +2354,7 @@ class MobileVideoController {
     if (this._sleepFading) this._restoreSleepVol();
     this._sleepFading = false;
     this.sleepEndAt = 0;
+    this.sleepEndOfVideo = false;
     if (resetSelected) this.sleepMins = 0;
     this.toggleTimeUpdateListener();
   }
@@ -2331,7 +2371,7 @@ class MobileVideoController {
     this.clr('sleep');
     clearInterval(this.timers.sleepFade); this.timers.sleepFade = null;
     const curV = this.activeVideo, wasFading = this._sleepFading;
-    this._sleepFading = false; this.sleepEndAt = 0; this.sleepMins = 0;
+    this._sleepFading = false; this.sleepEndAt = 0; this.sleepMins = 0; this.sleepEndOfVideo = false;
     let pausedAny = Boolean(curV && !curV.paused && !curV.ended);
     if (pausedAny) { curV.pause(); this.updatePlayPauseIcon(); }
     if (!pausedAny) {
@@ -2501,11 +2541,11 @@ class MobileVideoController {
 
   getTelemetry() {
     const sleepRem = this.sleepEndAt > 0 ? Math.max(0, Math.ceil((this.sleepEndAt - Date.now()) / 1000)) : 0;
-    const sleepTag = sleepRem > 0 ? ` · ⏰ ${this.formatTime(sleepRem)}` : '';
+    const sleepTag = this.sleepEndOfVideo ? ' · ⏰ End' : (sleepRem > 0 ? ` · ⏰ ${this.formatTime(sleepRem)}` : '');
     const v = this.activeVideo;
-    if (!v) { return { live: false, short: sleepRem > 0 ? `No video${sleepTag}` : 'No video', detail: `No active video${sleepTag}` }; }
+    if (!v) { return { live: false, short: sleepTag ? `No video${sleepTag}` : 'No video', detail: `No active video${sleepTag}` }; }
     if (!Number.isFinite(v.duration) || v.duration <= 0) {
-      return { live: true, short: sleepRem > 0 ? `● LIVE${sleepTag}` : '● LIVE STREAM', detail: `● Live stream active${sleepTag}` };
+      return { live: true, short: sleepTag ? `● LIVE${sleepTag}` : '● LIVE STREAM', detail: `● Live stream active${sleepTag}` };
     }
     const rate = v.playbackRate || 1;
     const rawRem = Math.max(0, v.duration - v.currentTime);
@@ -2517,16 +2557,24 @@ class MobileVideoController {
     const saveTxt = saved >= 5 ? ` · saving ${this.formatTime(saved)}` : (saved <= -5 ? ` · +${this.formatTime(-saved)} slower` : '');
     return {
       live: false,
-      short: sleepRem > 0 ? `${this.formatTime(realRem)} left${sleepTag}` : `${this.formatTime(realRem)} left · ${eta}`,
+      short: sleepTag ? `${this.formatTime(realRem)} left${sleepTag}` : `${this.formatTime(realRem)} left · ${eta}`,
       detail: `⏱️ ${this.formatTime(realRem)} left (${rate.toFixed(2)}×) · Ends ${eta}${saveTxt}${sleepTag}`
     };
   }
 
   refreshTelemetry() {
-    if (!this.ui.teleBadge) return;
-    const t = this.getTelemetry();
-    this.ui.teleBadge.textContent = t.short;
-    this.ui.teleBadge.classList.toggle('mvc-tele-live', t.live);
+    if (this.ui.teleBadge) {
+      const t = this.getTelemetry();
+      this.ui.teleBadge.textContent = t.short;
+      this.ui.teleBadge.classList.toggle('mvc-tele-live', t.live);
+    }
+    if (this.ui.sleepLbl) {
+      if (this.sleepEndOfVideo) this.ui.sleepLbl.textContent = 'Sleep · End';
+      else if (this.sleepEndAt > 0) {
+        const rem = Math.max(0, Math.ceil((this.sleepEndAt - Date.now()) / 1000));
+        this.ui.sleepLbl.textContent = rem >= 60 ? `Sleep · ${Math.ceil(rem / 60)}m` : `Sleep · ${rem}s`;
+      } else this.ui.sleepLbl.textContent = 'Sleep';
+    }
   }
 
   ensureSettingsMenu() {
@@ -2603,6 +2651,7 @@ class MobileVideoController {
       return b;
     };
     this.ui.resetAllBtn = mkHeadIcon('replay', 'Reset All (Speed, Zoom, Filters, Audio, A-B)', '', () => this.resetAll());
+    const snapBtn = mkHeadIcon('camera', 'Save Video Screenshot PNG (Shift+S)', '', () => this.takeScreenshot());
     const pipBtn = mkHeadIcon('pip', 'Picture-in-Picture (P)', '', () => this.togglePiP());
     this.ui.resetPosBtn = mkHeadIcon('pin', 'Reset Controller to Default Corner', '', () => this.resetToDefaultCorner());
     const hideBtn = mkHeadIcon('hidePill', 'Hide Controller (H / V)', 'mvc-icon-danger', () => {
@@ -2611,7 +2660,7 @@ class MobileVideoController {
       this.showToast('🙈 Controller Hidden (H / V)');
     });
     const headActs = el('div', 'mvc-head-acts');
-    headActs.append(this.ui.resetAllBtn, pipBtn, this.ui.resetPosBtn, hideBtn);
+    headActs.append(this.ui.resetAllBtn, snapBtn, pipBtn, this.ui.resetPosBtn, hideBtn);
     headRow.append(this.ui.teleBadge, headActs);
     const tabs = [['audio', 'Audio & Loop'], ['visual', 'Visuals'], ['engine', 'Engine']];
     const tabBar = el('div', 'mvc-tab-bar');
@@ -2664,6 +2713,12 @@ class MobileVideoController {
       if (this.abLoop.a == null || this.abLoop.b == null) return this.showToast('Set point A and B first');
       if (!this.abLoop.active && Math.abs(this.abLoop.b - this.abLoop.a) < 0.25) return this.showToast('Points A & B too close');
       this.abLoop.active = !this.abLoop.active; syncAB();
+      if (this.abLoop.active && this.activeVideo) {
+        if (this.activeVideo.currentTime < this.abLoop.a || this.activeVideo.currentTime >= this.abLoop.b) {
+          this.seekToTime(this.activeVideo, this.abLoop.a);
+        }
+        this._syncABRaf();
+      } else this._stopABRaf();
       this.toggleTimeUpdateListener(); this.updateStatusLED();
     };
     clearLoop.onclick = () => this.resetABLoopState();
@@ -2729,15 +2784,33 @@ class MobileVideoController {
       return { btn: b, pill };
     };
     const boostUI = mkAudioBar('bolt', 'Boost');
-    const voiceUI = mkAudioBar('mic', 'Voice');
+    const monoUI = mkAudioBar('mono', 'Mono');
+    const profSeg = el('div', 'mvc-segmented-group');
+    const profBtns = {};
+    [['off', 'Off'], ['voice', 'Voice'], ['night', 'Night'], ['bass', 'Bass']].forEach(([id, lbl]) => {
+      const b = el('button', 'mvc-seg-btn', { textContent: lbl });
+      profBtns[id] = b;
+      b.onclick = () => {
+        const next = (id !== 'off' && this.audioProfile === id) ? 'off' : id;
+        if (!this.setAudioProfile(next, this.activeVideo)) {
+          return this.showToast('⚠️ Audio Profile blocked by site CORS');
+        }
+        const names = { off: 'Audio Profile: Normal', voice: '🎙️ Voice Clarity ON', night: '🌙 Night Mode ON', bass: '🎵 Bass Boost ON' };
+        this.showToast(names[next] || 'Audio Profile updated');
+      };
+      profSeg.appendChild(b);
+    });
+    const profRow = el('div', 'mvc-settings-row');
+    profRow.append(el('span', 'mvc-settings-label', { textContent: 'Audio' }), profSeg);
     this._syncBoostUI = () => {
       const blocked = this._isCorsBlocked(this.activeVideo);
       const boostBlocked = Boolean(this.boosterEnabled && blocked);
-      const voiceBlocked = Boolean(this.voiceClarity && blocked);
+      const monoBlocked = Boolean(this.monoAudio && blocked);
       boostUI.btn.classList.toggle('mvc-boost-on', this.boosterEnabled && !boostBlocked);
       boostUI.pill.textContent = this.boosterEnabled ? (boostBlocked ? 'CORS' : '300%') : 'OFF';
-      voiceUI.btn.classList.toggle('mvc-boost-on', this.voiceClarity && !voiceBlocked);
-      voiceUI.pill.textContent = this.voiceClarity ? (voiceBlocked ? 'CORS' : 'ON') : 'OFF';
+      monoUI.btn.classList.toggle('mvc-boost-on', this.monoAudio && !monoBlocked);
+      monoUI.pill.textContent = this.monoAudio ? (monoBlocked ? 'CORS' : 'ON') : 'OFF';
+      Object.entries(profBtns).forEach(([k, b]) => b.classList.toggle('mvc-seg-active', k === (blocked ? 'off' : this.audioProfile)));
       volCtrl.slider.max = (this.boosterEnabled && !boostBlocked) ? 300 : 100;
       this.setSliderFill(volCtrl.slider);
       this.updateStatusLED();
@@ -2750,32 +2823,22 @@ class MobileVideoController {
           return this.showToast('⚠️ Booster blocked by site CORS policy');
         }
         this._syncAudioRouting(this.activeVideo);
-        this._syncBoostUI(); this.updateVolume(this.settings.volume, false); this.showToast('🔊 300% Audio Booster ON');
+        this._syncBoostUI(); this.updateVolume(this.settings.volume, false); this.showToast('🔊 Raw 300% Audio Booster ON');
       } else {
         this.boosterEnabled = false;
-        const nd = this.activeVideo && this.audioNodes.get(this.activeVideo);
-        if (nd?.gainNode) this._setGainValue(nd, 1);
         this._syncAudioRouting(this.activeVideo);
         if (this.settings.volume > 100) this.saveSetting('volume', 100, true);
         this._syncBoostUI(); this.updateVolume(Math.min(this.settings.volume, 100), false); this.showToast('🔈 Audio Booster OFF (100%)');
       }
     };
-    voiceUI.btn.onclick = () => {
-      if (!this.voiceClarity) {
-        this.voiceClarity = true;
-        if (!this.applyVoiceClarity(this.activeVideo)) {
-          this.voiceClarity = false; this._syncBoostUI();
-          return this.showToast('⚠️ Voice Clarity blocked by site CORS');
-        }
-        this._syncBoostUI(); this.showToast('🎙️ Voice Clarity ON');
-      } else {
-        this.voiceClarity = false;
-        this.applyVoiceClarity(this.activeVideo);
-        this._syncBoostUI(); this.showToast('🎙️ Voice Clarity OFF');
+    monoUI.btn.onclick = () => {
+      if (!this.toggleMonoAudio(this.activeVideo)) {
+        return this.showToast('⚠️ Mono Audio blocked by site CORS');
       }
+      this.showToast(this.monoAudio ? '🎧 Mono Audio ON' : '🎧 Stereo Audio');
     };
-    fxRow.append(boostUI.btn, voiceUI.btn);
-    volCard.append(fxRow, volCtrl.row);
+    fxRow.append(boostUI.btn, monoUI.btn);
+    volCard.append(fxRow, profRow, volCtrl.row);
     audioPane.append(abCard, volCard);
     const visualPane = el('div', `mvc-tab-pane ${this.activeTab === 'visual' ? 'mvc-pane-active' : ''}`);
     const tCard = el('div', 'mvc-bento-card');
@@ -2788,7 +2851,7 @@ class MobileVideoController {
       b.onclick = () => { this.settings.transform.ratio = v; this._syncTransformUI(); this.saveSetting('transform', this.settings.transform, true); this.applyVideoTransform(); this.positionOnVideo(); };
       segGroup.appendChild(b);
     });
-    const rotBtn = el('button', 'mvc-settings-btn mvc-grow', { textContent: '↻ 0°', title: 'Rotate 90°' });
+    const rotBtn = el('button', 'mvc-settings-btn mvc-grow', { textContent: '↻ 0°', title: 'Rotate 90° (auto-fits in Fit mode)' });
     rotBtn.onclick = () => { this.settings.transform.rotation = ((this.settings.transform.rotation || 0) + 90) % 360; this._syncTransformUI(); this.saveSetting('transform', this.settings.transform, true); this.applyVideoTransform(); this.positionOnVideo(); };
     const flipBtn = el('button', 'mvc-settings-btn mvc-flex-btn mvc-grow', { title: 'Mirror / Flip Horizontal' });
     flipBtn.append(this.getIcon('flip', 14), document.createTextNode('Mirror'));
@@ -2823,7 +2886,13 @@ class MobileVideoController {
     };
     const tRow2 = el('div', 'mvc-settings-row');
     tRow2.append(rotBtn, flipBtn, tReset);
-    tCard.append(segGroup, tRow2, zoomCtrl.row);
+    const frameBack = el('button', 'mvc-settings-btn mvc-grow', { textContent: '◀ −1f', title: 'Step Back 1 Frame (,)' });
+    const frameFwd = el('button', 'mvc-settings-btn mvc-grow', { textContent: '+1f ▶', title: 'Step Forward 1 Frame (.)' });
+    frameBack.onclick = () => this.stepFrame(-1);
+    frameFwd.onclick = () => this.stepFrame(1);
+    const frameRow = el('div', 'mvc-settings-row');
+    frameRow.append(el('span', 'mvc-settings-label', { textContent: 'Frame' }), frameBack, frameFwd);
+    tCard.append(segGroup, tRow2, frameRow, zoomCtrl.row);
     const fCard = el('div', 'mvc-bento-card');
     const gradeRow = el('div', 'mvc-grade-row');
     const gradeBtns = {};
@@ -2933,18 +3002,30 @@ class MobileVideoController {
       sleepBtns[m] = b;
       b.onclick = () => { toggleSleepCustom(false); this.setSleepTimer(m); };
       sleepSeg.appendChild(b);
+      if (m === 0) {
+        const endBtn = el('button', 'mvc-seg-btn', { textContent: 'End', title: 'Pause when current video ends' });
+        sleepBtns.end = endBtn;
+        endBtn.onclick = () => { toggleSleepCustom(false); this.setSleepTimer('end'); };
+        sleepSeg.appendChild(endBtn);
+      }
     });
-    const sleepCustomBtn = el('button', 'mvc-seg-btn', { textContent: 'Custom', title: 'Set custom sleep minutes (1–600)' });
+    const sleepCustomBtn = el('button', 'mvc-seg-btn', { textContent: 'Set', title: 'Set custom sleep minutes (1–600)' });
     sleepCustomBtn.onclick = () => toggleSleepCustom(!sleepCustomRow.classList.contains('mvc-open'));
+    sleepSeg.classList.add('mvc-seg-compact');
     sleepSeg.appendChild(sleepCustomBtn);
+    const sleepLbl = el('span', 'mvc-settings-label', { textContent: 'Sleep' });
+    this.ui.sleepLbl = sleepLbl;
     const sleepRow = el('div', 'mvc-settings-row');
-    sleepRow.append(el('span', 'mvc-settings-label', { textContent: 'Sleep' }), sleepSeg);
+    sleepRow.append(sleepLbl, sleepSeg);
     this._syncSleepUI = () => {
       const activeM = this.sleepEndAt > 0 ? this.sleepMins : 0;
-      const isCustom = activeM > 0 && !C.SLEEPS.includes(activeM);
-      C.SLEEPS.forEach(m => sleepBtns[m].classList.toggle('mvc-seg-active', !isCustom && m === activeM));
+      const isEnd = Boolean(this.sleepEndOfVideo);
+      const isCustom = !isEnd && activeM > 0 && !C.SLEEPS.includes(activeM);
+      C.SLEEPS.forEach(m => sleepBtns[m].classList.toggle('mvc-seg-active', !isEnd && !isCustom && m === activeM));
+      if (sleepBtns.end) sleepBtns.end.classList.toggle('mvc-seg-active', isEnd);
       sleepCustomBtn.classList.toggle('mvc-seg-active', isCustom);
-      sleepCustomBtn.textContent = isCustom ? `${activeM}m` : 'Custom';
+      sleepCustomBtn.textContent = isCustom ? `${activeM}m` : 'Set';
+      this.refreshTelemetry();
     };
     eCard1.append(spdStep.row, fastStep.row, skpStep.row, autoRow, sleepRow, sleepCustomRow);
     const eCard2 = el('div', 'mvc-bento-card');
@@ -2998,7 +3079,7 @@ class MobileVideoController {
       this.saveSetting('keepInScreen', this.settings.keepInScreen, true);
       this.positionOnVideo(); this.showToast(`Keep In-Screen: ${this.settings.keepInScreen ? 'ON' : 'OFF'}`);
     });
-    const kbSw = mkSwitch('PC Keyboard Shortcuts', "[ ]/S D Speed · R/G Toggle · ; ' Mark · H/V Hide", () => this.settings.keyboardShortcuts, () => {
+    const kbSw = mkSwitch('PC Keyboard Shortcuts', "[ ]/S D Speed · R/G Toggle · ,/. Frame · Shift+S Snap", () => this.settings.keyboardShortcuts, () => {
       this.settings.keyboardShortcuts = !this.settings.keyboardShortcuts;
       this.saveSetting('keyboardShortcuts', this.settings.keyboardShortcuts, true);
       this.showToast(`PC Shortcuts: ${this.settings.keyboardShortcuts ? 'ON' : 'OFF'}`);
@@ -3055,6 +3136,549 @@ class MobileVideoController {
       else this.activeVideo.requestPictureInPicture().catch(() => this.showToast('🚫 PiP blocked by site'));
       this.hideAllMenus();
     } else this.showToast('🚫 PiP not supported in this browser');
+  }
+
+  stepFrame(dir = 1) {
+    const v = this.activeVideo;
+    if (!v) return;
+    if (v.tagName === 'AUDIO') return this.showToast('🚫 Frame step is for video only');
+    if (!v.paused) { v.pause(); this.updatePlayPauseIcon(); }
+    const step = (dir >= 0 ? 1 : -1) * (1 / 30);
+    const next = this.clampTime((v.currentTime || 0) + step);
+    this.seekToTime(v, next);
+    const ms = String(Math.floor((next % 1) * 100)).padStart(2, '0');
+    this.vibrate(5);
+    this.showToast(`🎞️ ${dir >= 0 ? '+1f' : '−1f'} · ${this.formatTime(next)}.${ms}`);
+  }
+
+  _recordMediaUrl(url) {
+    if (typeof url !== 'string' || !url.startsWith('http')) return;
+    if (!/googlevideo\.com\/videoplayback|\.(?:mp4|webm|m4v)(?:[?#]|$)|mime=video/i.test(url)) return;
+    const arr = this._recentMediaUrls;
+    if (!arr) return;
+    arr.push(url);
+    if (arr.length > 32) arr.splice(0, arr.length - 32);
+  }
+
+  _initMediaUrlObserver() {
+    if (this._mediaPerfObs || typeof PerformanceObserver !== 'function') return;
+    try {
+      const obs = new PerformanceObserver(list => {
+        const entries = list.getEntries();
+        for (let i = 0; i < entries.length; i++) this._recordMediaUrl(entries[i]?.name);
+      });
+      obs.observe({ type: 'resource', buffered: true });
+      this._mediaPerfObs = obs;
+    } catch {}
+  }
+
+  _isGeckoSentinelPx(r, g, b, a) {
+    // Firefox Gecko dom/canvas/TexUnpackBlob.cpp clears failed SurfaceTexture blits to gl->fClearColor(0.2, 0.0, 0.2, 1.0) => RGBA(51, 0, 51, 255)
+    return r >= 50 && r <= 52 && g <= 1 && b >= 50 && b <= 52 && a >= 254;
+  }
+
+  _classifyPixels(buf, w, h) {
+    if (!buf || !w || !h) return { state: 'blank', px: '0,0,0,0' };
+    const pts = [0.15, 0.32, 0.5, 0.68, 0.85];
+    let opaque = 0, sent = 0;
+    const cx = Math.min(w - 1, Math.floor(w * 0.5)), cy = Math.min(h - 1, Math.floor(h * 0.5));
+    const ci = (cy * w + cx) * 4;
+    const px = `${buf[ci]},${buf[ci + 1]},${buf[ci + 2]},${buf[ci + 3]}`;
+    for (let yi = 0; yi < pts.length; yi++) {
+      const y = Math.min(h - 1, Math.floor(h * pts[yi]));
+      for (let xi = 0; xi < pts.length; xi++) {
+        const x = Math.min(w - 1, Math.floor(w * pts[xi]));
+        const i = (y * w + x) * 4;
+        const a = buf[i + 3];
+        if (a > 0) {
+          opaque++;
+          if (this._isGeckoSentinelPx(buf[i], buf[i + 1], buf[i + 2], a)) sent++;
+        }
+      }
+    }
+    if (!opaque) return { state: 'blank', px };
+    if (sent === pts.length * pts.length) return { state: 'sentinel', px };
+    return { state: 'ok', px };
+  }
+
+  _classifyCanvas(ctx, w, h) {
+    const pts = [0.2, 0.5, 0.8];
+    let opaque = 0, sent = 0, px = '0,0,0,0';
+    for (let yi = 0; yi < pts.length; yi++) {
+      const y = Math.min(h - 1, Math.floor(h * pts[yi]));
+      for (let xi = 0; xi < pts.length; xi++) {
+        const x = Math.min(w - 1, Math.floor(w * pts[xi]));
+        const d = ctx.getImageData(x, y, 1, 1).data;
+        if (yi === 1 && xi === 1) px = `${d[0]},${d[1]},${d[2]},${d[3]}`;
+        if (d[3] > 0) {
+          opaque++;
+          if (this._isGeckoSentinelPx(d[0], d[1], d[2], d[3])) sent++;
+        }
+      }
+    }
+    if (!opaque) return { state: 'blank', px };
+    if (sent === pts.length * pts.length) return { state: 'sentinel', px };
+    return { state: 'ok', px };
+  }
+
+  _pixelsHaveAlpha(buf, w, h) {
+    return this._classifyPixels(buf, w, h).state === 'ok';
+  }
+
+  _canvasHasPixels(ctx, w, h) {
+    return this._classifyCanvas(ctx, w, h).state === 'ok';
+  }
+
+  _cleanStreamUrl(raw, isYT) {
+    try {
+      const u = new URL(raw, location.href);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      if (/googlevideo\.com$/i.test(u.hostname) && u.pathname.includes('videoplayback')) {
+        if (u.searchParams.has('sabr')) return { sabr: true, url: null };
+        const mime = (u.searchParams.get('mime') || '').toLowerCase();
+        if (!mime.startsWith('video/')) return null;
+        const sp = new Set((u.searchParams.get('sparams') || '').split(','));
+        for (const k of ['range', 'rn', 'rbuf', 'ump', 'srfvp', 'alr', 'rb']) {
+          if (!sp.has(k)) u.searchParams.delete(k);
+        }
+        return {
+          url: u.href,
+          mime,
+          key: `gv:${u.searchParams.get('id') || ''}|${u.searchParams.get('itag') || ''}`,
+          isCross: u.origin !== location.origin
+        };
+      }
+      if (isYT) return null;
+      if (/(?:^|[/?&_=-])audio(?:[/?&_=-]|$)|mime=audio/i.test(u.pathname + u.search)) return null;
+      if (!/\.(?:mp4|webm|m4v)(?:$)/i.test(u.pathname) && !/mime=video/i.test(u.search)) return null;
+      u.searchParams.delete('bytestart');
+      u.searchParams.delete('byteend');
+      return { url: u.href, mime: '', key: u.origin + u.pathname, isCross: u.origin !== location.origin };
+    } catch { return null; }
+  }
+
+  _findDetachCloneUrls(v, rawSrc, vw, vh) {
+    const candidates = [];
+    const seen = new Set();
+    const addCand = (url, crossOrigin, tag, key) => {
+      if (!url || candidates.length >= 4) return;
+      const k = key || url;
+      if (seen.has(k)) return;
+      seen.add(k);
+      candidates.push({ url, crossOrigin, tag });
+    };
+    if (/^https?:\/\//i.test(rawSrc)) {
+      let isCross = false;
+      try { isCross = new URL(rawSrc, location.href).origin !== location.origin; } catch {}
+      addCand(rawSrc, isCross ? 'anonymous' : null, isCross ? 'cors' : 'clone', rawSrc);
+      return { candidates, diag: `cand=${candidates.length}(direct)` };
+    }
+    if (!rawSrc.startsWith('blob:')) return { candidates, diag: 'cand=0(non-url)' };
+
+    const isYT = this._isYouTubeHost();
+    const probeV = document.createElement('video');
+    const canPlay = m => {
+      if (!m) return true;
+      try { return Boolean(probeV.canPlayType(m) || probeV.canPlayType(m.split(';')[0])); } catch { return true; }
+    };
+
+    // Source 1: W3C Resource Timing (performance buffer first, then PerformanceObserver ring so newest entries are scanned first)
+    const pool = [];
+    try {
+      const perfEntries = performance.getEntriesByType?.('resource') || [];
+      for (let i = 0; i < perfEntries.length; i++) {
+        const n = perfEntries[i]?.name;
+        if (n) pool.push(n);
+      }
+    } catch {}
+    const recent = this._recentMediaUrls || [];
+    for (let i = 0; i < recent.length; i++) pool.push(recent[i]);
+    let gvTotal = 0, gvSabr = 0, perfAdded = 0;
+    for (let i = pool.length - 1; i >= 0 && perfAdded < 2; i--) {
+      const raw = pool[i];
+      if (isYT && /googlevideo\.com\/videoplayback/i.test(raw)) gvTotal++;
+      const cleaned = this._cleanStreamUrl(raw, isYT);
+      if (!cleaned) continue;
+      if (cleaned.sabr) { gvSabr++; continue; }
+      if (!canPlay(cleaned.mime)) continue;
+      const before = candidates.length;
+      addCand(cleaned.url, cleaned.isCross ? 'anonymous' : null, isYT ? 'yt-perf' : 'res', cleaned.key);
+      if (candidates.length > before) perfAdded++;
+    }
+
+    // Source 2: YouTube Player Response (read-only metadata for active videoId)
+    let prUrls = 0, prTotal = 0;
+    if (isYT) {
+      try {
+        const curVid = new URLSearchParams(location.search).get('v')
+          || /\/(?:shorts|embed|live)\/([^/?#]+)/.exec(location.pathname)?.[1]
+          || '';
+        const pw = window.wrappedJSObject || window;
+        const mpEl = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
+        const mp = mpEl?.wrappedJSObject || mpEl;
+        let pr = null;
+        try { if (typeof mp?.getPlayerResponse === 'function') pr = mp.getPlayerResponse(); } catch {}
+        if (!pr || (curVid && pr?.videoDetails?.videoId && pr.videoDetails.videoId !== curVid)) {
+          const initPr = pw?.ytInitialPlayerResponse;
+          if (initPr && (!curVid || !initPr?.videoDetails?.videoId || initPr.videoDetails.videoId === curVid)) pr = initPr;
+        }
+        const sd = pr?.streamingData;
+        const targetH = Math.min(vh || 720, 1080);
+        const pickBest = (list, preferTarget) => {
+          let best = null, bestScore = -1e9;
+          if (!list || !list.length) return null;
+          for (let i = 0; i < list.length; i++) {
+            const f = list[i];
+            if (!f) continue;
+            const mime = String(f.mimeType || '');
+            if (!mime.toLowerCase().startsWith('video/')) continue;
+            prTotal++;
+            const u = f.url;
+            if (typeof u !== 'string' || !u.startsWith('http')) continue;
+            prUrls++;
+            if (!canPlay(mime)) continue;
+            const h = Number(f.height) || 0;
+            const mp4Bonus = /video\/mp4/i.test(mime) ? 40 : 0;
+            const score = preferTarget
+              ? (mp4Bonus - Math.abs(h - targetH) - (h > 1080 ? 500 : 0))
+              : (h + mp4Bonus);
+            if (score > bestScore) { bestScore = score; best = { url: u, itag: f.itag || '' }; }
+          }
+          return best;
+        };
+        const hd = pickBest(sd?.adaptiveFormats, true);
+        if (hd) {
+          const c = this._cleanStreamUrl(hd.url, true);
+          addCand(c?.url || hd.url, 'anonymous', 'yt-hd', c?.key || `pr-hd:${hd.itag}`);
+        }
+        const prog = pickBest(sd?.formats, false);
+        if (prog) {
+          const c = this._cleanStreamUrl(prog.url, true);
+          addCand(c?.url || prog.url, 'anonymous', 'yt-mp4', c?.key || `pr-mp4:${prog.itag}`);
+        }
+      } catch {}
+    }
+
+    const diag = isYT
+      ? `cand=${candidates.length}(perf:${perfAdded},pr:${prUrls}/${prTotal},gv:${gvTotal},sabr:${gvSabr})`
+      : `cand=${candidates.length}(res:${perfAdded})`;
+    return { candidates, diag };
+  }
+
+  _captureVideoViaWebGL(v, vw, vh) {
+    const glC = document.createElement('canvas');
+    glC.width = 1; glC.height = 1;
+    const glOpts = { preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false };
+    const gl = glC.getContext('webgl2', glOpts) || glC.getContext('webgl', glOpts);
+    if (!gl) return { canvas: null, method: 'no-webgl', glErr: -1, state: 'blank', px: '' };
+    const srcC = document.createElement('canvas');
+    srcC.width = vw; srcC.height = vh;
+    const sctx = srcC.getContext('2d');
+    if (!sctx) {
+      try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+      return { canvas: null, method: 'no-2d', glErr: 0, state: 'blank', px: '' };
+    }
+    // Allocate ImageData in the page canvas compartment so putImageData passes Firefox WebExtension Xray checks (zero-copy readPixels)
+    const imgData = sctx.createImageData(vw, vh);
+    const buf = new Uint8Array(imgData.data.buffer, imgData.data.byteOffset, imgData.data.byteLength);
+    let tex = null, fb = null, gotPixels = false, method = 'webgl-empty', glErr = 0, state = 'blank', px = '';
+    try {
+      tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+      fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+        gl.readPixels(0, 0, vw, vh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        const cls = this._classifyPixels(buf, vw, vh);
+        state = cls.state; px = cls.px;
+        if (state === 'ok') { gotPixels = true; method = 'webgl-fbo'; }
+        else if (state === 'sentinel') { method = 'webgl-gecko-lock'; }
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fb); fb = null;
+      if (!gotPixels && state !== 'sentinel') {
+        glC.width = vw; glC.height = vh;
+        const vs = gl.createShader(gl.VERTEX_SHADER);
+        gl.shaderSource(vs, 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,p.y*.5+.5);gl_Position=vec4(p,0.,1.);}');
+        gl.compileShader(vs);
+        const fs = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fs, 'precision mediump float;varying vec2 u;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,u);}');
+        gl.compileShader(fs);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog); gl.useProgram(prog);
+        const vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'p');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.viewport(0, 0, vw, vh);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.finish();
+        gl.readPixels(0, 0, vw, vh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        gl.deleteBuffer(vbo); gl.deleteProgram(prog); gl.deleteShader(vs); gl.deleteShader(fs);
+        const cls2 = this._classifyPixels(buf, vw, vh);
+        state = cls2.state; px = cls2.px;
+        if (state === 'ok') { gotPixels = true; method = 'webgl-quad'; }
+        else if (state === 'sentinel') { method = 'webgl-gecko-lock'; }
+      }
+      glErr = gl.getError();
+    } finally {
+      try { if (fb) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); } } catch {}
+      try { if (tex) { gl.bindTexture(gl.TEXTURE_2D, null); gl.deleteTexture(tex); } } catch {}
+      try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+    }
+    if (!gotPixels) return { canvas: null, method, glErr, state, px };
+    sctx.putImageData(imgData, 0, 0);
+    return { canvas: srcC, method, glErr, state, px };
+  }
+
+  takeScreenshot() {
+    const v = this.activeVideo;
+    if (!v) return;
+    if (v.tagName === 'AUDIO') return this.showToast('🚫 Screenshot is for video only');
+    const vw = v.videoWidth || 0, vh = v.videoHeight || 0;
+    if (v.readyState < 2 || vw < 2 || vh < 2) return this.showToast('⏳ Wait for video frame to load');
+    const t0 = performance.now();
+    const rawSrc = v.currentSrc || v.src || '';
+    const srcType = v.srcObject ? 'srcObj' : (rawSrc.startsWith('blob:') ? 'blob' : (rawSrc ? 'url' : 'none'));
+    const reportDiag = (method, ok, glErr = 0, err = '', bytes = 0, extra = '', capW = vw, capH = vh) => {
+      this._lastSnapDiag = { method, vw: capW, vh: capH, ok, glErr, err, srcType, bytes, extra, ms: Math.round(performance.now() - t0) };
+      this._onSnapDiag?.(this._lastSnapDiag);
+    };
+    try {
+      const { rotation = 0, flipX = false } = this.settings.transform || {};
+      const rot = ((rotation % 360) + 360) % 360;
+      const swap = rot === 90 || rot === 270;
+      const canvas = document.createElement('canvas');
+      canvas.width = swap ? vh : vw;
+      canvas.height = swap ? vw : vh;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
+      if (!ctx) { reportDiag('no-2d', false); return this.showToast('⚠️ Screenshot unavailable'); }
+      const filterEntries = Object.entries(this.settings.filters || {});
+      const filterCss = (filterEntries.length && 'filter' in ctx)
+        ? filterEntries.map(([k, val]) => k === 'hue-rotate' ? `hue-rotate(${val}deg)` : `${k}(${val})`).join(' ')
+        : '';
+      const drawSource = (src, sw = vw, sh = vh) => {
+        const cw = swap ? sh : sw, ch = swap ? sw : sh;
+        if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        if (filterCss) ctx.filter = filterCss;
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        if (rot) ctx.rotate((rot * Math.PI) / 180);
+        if (flipX) ctx.scale(-1, 1);
+        ctx.drawImage(src, -sw / 2, -sh / 2, sw, sh);
+        ctx.restore();
+      };
+      const host = (location.hostname || 'video').replace(/[^a-z0-9.-]/gi, '_').slice(0, 32);
+      const tSec = Math.floor(v.currentTime || 0);
+      const fname = `ovc-${host}-${String(Math.floor(tSec / 60)).padStart(2, '0')}m${String(tSec % 60).padStart(2, '0')}s.png`;
+      const exportPng = (method, glErr = 0, extra = '', capW = vw, capH = vh) => {
+        canvas.toBlob(blob => {
+          if (!blob) {
+            reportDiag(method, false, glErr, 'null-blob', 0, extra, capW, capH);
+            this.showToast('⚠️ Screenshot blocked by site CORS/DRM');
+            return;
+          }
+          try {
+            const url = URL.createObjectURL(blob);
+            // Click a detached <a> so host SPA routers (e.g. m.youtube.com document/body click listeners) can never hijack or navigate away
+            const a = document.createElement('a');
+            a.rel = 'noopener';
+            a.href = url;
+            a.download = fname;
+            a.click();
+            setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 60000);
+            reportDiag(method, true, glErr, '', blob.size || 0, extra, capW, capH);
+            this.vibrate(8);
+            this.showToast('📸 Screenshot saved!');
+          } catch (ex) {
+            reportDiag(method, false, glErr, ex?.name || 'dl-err', 0, extra, capW, capH);
+            this.showToast('⚠️ Screenshot download failed');
+          }
+        }, 'image/png');
+      };
+
+      const captureSync = (targetV, pfx = '') => {
+        const sw = targetV.videoWidth || vw, sh = targetV.videoHeight || vh;
+        // Stage 1: Fast native Canvas2D drawImage
+        try {
+          drawSource(targetV, sw, sh);
+          const c1 = this._classifyCanvas(ctx, canvas.width, canvas.height);
+          if (c1.state === 'ok') return { ok: true, method: pfx + '2d', glErr: 0, px: c1.px, sw, sh };
+        } catch (s1Err) {
+          if (s1Err?.name === 'SecurityError') throw s1Err;
+        }
+        // Stage 2: WebGL RGBA texImage2D rescue (fixes Firefox Android Bug 1526207 SurfaceTexture blank canvas)
+        const glRes = this._captureVideoViaWebGL(targetV, sw, sh);
+        if (glRes.canvas) {
+          drawSource(glRes.canvas, sw, sh);
+          const c2 = this._classifyCanvas(ctx, canvas.width, canvas.height);
+          if (c2.state === 'ok') return { ok: true, method: pfx + glRes.method, glErr: glRes.glErr, px: glRes.px || c2.px, sw, sh };
+        }
+        return { ok: false, method: pfx + glRes.method, glErr: glRes.glErr, state: glRes.state, px: glRes.px, sw, sh };
+      };
+
+      const tryStage4DetachClone = (baseMethod, baseGlErr, baseReason, basePx = '') => {
+        if (v.mediaKeys || this._snapCloning) {
+          reportDiag(baseMethod, false, baseGlErr, baseReason, 0, basePx ? `px=${basePx}` : '');
+          this.showToast('⚠️ Screenshot blocked by browser/DRM');
+          return;
+        }
+        const { candidates, diag: candDiag } = this._findDetachCloneUrls(v, rawSrc, vw, vh);
+        if (!candidates.length) {
+          const errTag = baseReason === 'gecko-lock' ? 'gecko-lock-no-url' : baseReason;
+          reportDiag(baseMethod, false, baseGlErr, errTag, 0, `${candDiag}${basePx ? ' px=' + basePx : ''}`);
+          this.showToast(baseReason === 'gecko-lock' ? '⚠️ Firefox Android blocked HW video frame' : '⚠️ Screenshot blocked by browser/DRM');
+          return;
+        }
+
+        this._snapCloning = true;
+        this.showToast('⏳ Capturing frame...', 2200);
+        const targetT = Number.isFinite(v.currentTime) && v.currentTime > 0.05 ? v.currentTime : 0;
+        const perTimeout = candidates.length > 1 ? 3500 : 4500;
+        let lastErr = baseReason;
+
+        const runCandidate = idx => {
+          if (idx >= candidates.length) {
+            this._snapCloning = false;
+            reportDiag(baseMethod, false, baseGlErr, lastErr, 0, `${candDiag}${basePx ? ' px=' + basePx : ''}`);
+            this.showToast(baseReason === 'gecko-lock' ? '⚠️ Firefox Android blocked HW video frame' : '⚠️ Screenshot blocked by site CORS/DRM');
+            return;
+          }
+          const cand = candidates[idx];
+          const tv = document.createElement('video');
+          tv.dataset.mvcSnapClone = '1';
+          if (cand.crossOrigin) tv.crossOrigin = cand.crossOrigin;
+          tv.muted = true;
+          tv.playsInline = true;
+          tv.preload = 'auto';
+          let settled = false, nudging = false, timer = null, nudgeTimer = null;
+          const cleanupTv = () => {
+            clearTimeout(timer);
+            clearTimeout(nudgeTimer);
+            tv.onloadedmetadata = tv.onloadeddata = tv.oncanplay = tv.onseeked = tv.onerror = null;
+            try { tv.pause(); tv.removeAttribute('src'); tv.load(); } catch {}
+          };
+          const failOne = reason => {
+            if (settled) return;
+            settled = true;
+            lastErr = reason;
+            cleanupTv();
+            runCandidate(idx + 1);
+          };
+          const attemptCapture = (nudged = false) => {
+            if (settled || (nudging && !nudged)) return;
+            if (tv.readyState < 2 || (tv.videoWidth || 0) < 2 || (tv.videoHeight || 0) < 2) {
+              tv.onloadeddata = tv.oncanplay = () => attemptCapture(nudged);
+              return;
+            }
+            tv.onloadeddata = tv.oncanplay = null;
+            try {
+              const r = captureSync(tv, `${cand.tag}-`);
+              if (r.ok) {
+                settled = true;
+                this._snapCloning = false;
+                cleanupTv();
+                exportPng(r.method, r.glErr, `px=${r.px} ${candDiag}`, r.sw, r.sh);
+                return;
+              }
+              if (r.state === 'blank' && !nudged) {
+                nudging = true;
+                // Brief muted decode nudge on detached video so Android MediaCodec outputs the seeked frame
+                try {
+                  const p = tv.play();
+                  if (p?.catch) p.catch(() => {});
+                } catch {}
+                nudgeTimer = setTimeout(() => {
+                  try { tv.pause(); } catch {}
+                  attemptCapture(true);
+                }, 70);
+                return;
+              }
+              failOne(r.state === 'sentinel' ? 'clone-gecko-lock' : 'clone-blank');
+            } catch (cex) {
+              failOne(cex?.name || 'clone-err');
+            }
+          };
+
+          timer = setTimeout(() => failOne('clone-timeout'), perTimeout);
+          tv.onerror = () => failOne('clone-load-err');
+          tv.onloadedmetadata = () => {
+            if (settled) return;
+            if ((tv.videoWidth || 0) < 2 || (tv.videoHeight || 0) < 2) {
+              failOne('audio-only');
+              return;
+            }
+            if (targetT > 0) {
+              try {
+                const dur = Number.isFinite(tv.duration) && tv.duration > 0.1 ? tv.duration - 0.05 : targetT;
+                tv.onseeked = () => attemptCapture(false);
+                tv.currentTime = Math.min(targetT, Math.max(0, dur));
+              } catch { attemptCapture(false); }
+            } else {
+              attemptCapture(false);
+            }
+          };
+          tv.src = cand.url;
+        };
+
+        runCandidate(0);
+      };
+
+      // Direct capture on active video: Stage 1 (2D) -> Stage 2 (WebGL) -> Stage 3 (ImageBitmap) -> Stage 4 (Detached Offscreen Clone)
+      let res = null;
+      try {
+        res = captureSync(v, '');
+      } catch (ex) {
+        if (ex?.name === 'SecurityError') {
+          tryStage4DetachClone('cors-err', 0, 'SecurityError', '');
+          return;
+        }
+        throw ex;
+      }
+      if (res.ok) {
+        exportPng(res.method, res.glErr, res.px ? `px=${res.px}` : '', res.sw, res.sh);
+        return;
+      }
+
+      // Stage 3: Async createImageBitmap fallback (skip if Stage 2 already hit Gecko SurfaceTexture lock -> go straight to Stage 4)
+      if (res.state !== 'sentinel' && typeof createImageBitmap === 'function') {
+        createImageBitmap(v).then(bmp => {
+          try {
+            drawSource(bmp, res.sw, res.sh);
+            try { bmp.close?.(); } catch {}
+            const c3 = this._classifyCanvas(ctx, canvas.width, canvas.height);
+            if (c3.state === 'ok') {
+              exportPng('bitmap', res.glErr, `px=${c3.px}`, res.sw, res.sh);
+              return;
+            }
+            tryStage4DetachClone(res.method + '+bmp-empty', res.glErr, c3.state === 'sentinel' ? 'gecko-lock' : 'blank-frame', c3.px);
+          } catch (ex) {
+            tryStage4DetachClone('bitmap', res.glErr, ex?.name || 'bmp-err', res.px);
+          }
+        }, ex => {
+          tryStage4DetachClone(res.method + '+bmp-rej', res.glErr, ex?.name || 'bmp-rej', res.px);
+        });
+        return;
+      }
+
+      tryStage4DetachClone(res.method, res.glErr, res.state === 'sentinel' ? 'gecko-lock' : 'blank-frame', res.px);
+    } catch (ex) {
+      const eMsg = ex?.message ? `${ex.name || 'Err'}:${String(ex.message).slice(0, 48)}` : (ex?.name || 'SecurityError');
+      reportDiag('err', false, 0, eMsg);
+      this.showToast('⚠️ Screenshot blocked by site CORS/DRM');
+    }
   }
 
   updateSkipButtonText() {
@@ -3372,14 +3996,22 @@ class MobileVideoController {
     if (e.key === 'Escape' && !e.defaultPrevented && this.anyMenuOpen()) {
       e.preventDefault(); this._arb.classifier.retractHandledKey(e); this.hideAllMenus(); return;
     }
-    if (!this.settings.keyboardShortcuts || !this.activeVideo || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key === 'Process' || e.key === 'Dead' || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    if (!this.settings.keyboardShortcuts || !this.activeVideo || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key === 'Process' || e.key === 'Dead' || e.ctrlKey || e.altKey || e.metaKey) return;
     const t = e.composedPath?.()[0] || e.target;
     if (this._isEditable(t) || this._isEditableFocused()) return;
     const sig = `${e.code || e.key}:${e.timeStamp}`;
     if (sig === this._lastKeySig) return;
-    this._lastKeySig = sig;
     const k = e.key.toLowerCase(), c = e.code, ascii = /^[\x20-\x7e]$/.test(e.key), isYT = this._isYouTubeHost();
     const matchKey = (ch, code) => ascii ? k === ch : c === code;
+    if (e.shiftKey) {
+      if (matchKey('s', 'KeyS')) {
+        this._lastKeySig = sig;
+        e.preventDefault(); this.takeScreenshot(); this.flashPillBriefly();
+        this._arb.classifier.retractHandledKey(e);
+      }
+      return;
+    }
+    this._lastKeySig = sig;
     let handled = true;
     if (k === '[' || matchKey('s', 'KeyS') || (!ascii && c === 'BracketLeft')) {
       e.preventDefault();
@@ -3401,6 +4033,10 @@ class MobileVideoController {
       e.preventDefault(); this.doSkip(-1); this.flashPillBriefly(); this.showToast(`−${this.settings.skipSeconds}s`);
     } else if (matchKey('x', 'KeyX') || (!isYT && e.key === 'ArrowRight')) {
       e.preventDefault(); this.doSkip(1); this.flashPillBriefly(); this.showToast(`+${this.settings.skipSeconds}s`);
+    } else if (!isYT && (k === ',' || (!ascii && c === 'Comma'))) {
+      e.preventDefault(); this.stepFrame(-1); this.flashPillBriefly();
+    } else if (!isYT && (k === '.' || (!ascii && c === 'Period'))) {
+      e.preventDefault(); this.stepFrame(1); this.flashPillBriefly();
     } else if (k === ';' || (!ascii && c === 'Semicolon')) {
       e.preventDefault(); this.setTimeMarker(); this.flashPillBriefly();
     } else if (k === "'" || (!ascii && c === 'Quote')) {
@@ -4502,6 +5138,7 @@ class MobileVideoController {
       this.isTempSpeedBoost = false;
       if (this.ui.settingsBtn) { this.ui.settingsBtn.style.transform = ''; this.ui.settingsBtn.style.color = ''; }
     }
+    this._stopABRaf();
     if (this.abLoop.active || this.abLoop.a !== null || this.abLoop.b !== null) this.resetABLoopState();
     if (this.marker.time !== null || this.marker.returnTo !== null) this.resetMarkerState();
     this.activeVideo = v;
@@ -4535,7 +5172,11 @@ class MobileVideoController {
       }
       this.videoMutationObserver.observe(v, { attributes: true, attributeFilter: ['style', 'class'] });
       this.updateVolume(this.settings.volume, false);
-      if (this.voiceClarity || this.audioNodes.has(v)) this.applyVoiceClarity(v);
+      if (this.audioProfile !== 'off' || this.voiceClarity || this.monoAudio || this.audioNodes.has(v)) {
+        const prof = this.audioProfile !== 'off' ? this.audioProfile : (this.voiceClarity ? 'voice' : 'off');
+        if (prof !== 'off' || this.audioNodes.has(v)) this.setAudioProfile(prof, v);
+        if (this.monoAudio && this.setupAudioBooster(v)) this._syncAudioRouting(v);
+      }
       this.toggleTimeUpdateListener();
       this.updateSpeedDisplay(); this.updatePlayPauseIcon(); this.updateStatusLED();
       if (this.ui.settingsMenu?.style.display === 'flex') this.syncSettingsUI();
@@ -4596,6 +5237,14 @@ class MobileVideoController {
         break;
       }
       case 'ended':
+        if (this.sleepEndOfVideo) {
+          this.sleepEndOfVideo = false;
+          try { v.pause(); } catch {}
+          this._syncSleepUI?.(); this.updateStatusLED(); this.refreshTelemetry();
+          this.updateSpeedDisplay(); this.updatePlayPauseIcon();
+          this.showToast('⏰ Sleep Timer: Paused at video end', 2600);
+          break;
+        }
         if (this.abLoop.active && this.abLoop.a != null && this.abLoop.b != null) { this.seekToTime(v, this.abLoop.a); v.play().catch(() => {}); }
         else if (this.settings.autoplayMode === 'loop') { this.seekToTime(v, 0); v.play().catch(() => {}); }
         else if (this.settings.autoplayMode === 'next' && this._isYouTubeHost()) {
@@ -4643,7 +5292,7 @@ class MobileVideoController {
             if (!v.muted) {
               if (this.boosterEnabled && real < 100) {
                 const nd = this.audioNodes.get(v);
-                if (nd?.gainNode) this._setGainValue(nd, 1);
+                if (nd?.gainNode) this._setGainValue(nd, this._getTargetGain(real));
               }
               if (real > 0) {
                 this.settings.volume = real; this.lastVolume = real;
@@ -5046,8 +5695,14 @@ class MobileVideoController {
       const o = this.origStyles.get(v);
       o.t = true;
       v.style.objectFit = ratio === 'fit' ? 'contain' : ratio === 'fill' ? 'cover' : 'fill';
+      let effZoom = zoom;
+      if (ratio === 'fit' && Math.abs(rotation) % 180 === 90) {
+        const w = v.clientWidth || v.videoWidth || 0;
+        const h = v.clientHeight || v.videoHeight || 0;
+        if (w > 0 && h > 0) effZoom = +(zoom * Math.min(w / h, h / w)).toFixed(4);
+      }
       const baseT = o.transform ? `${o.transform} ` : '';
-      v.style.transform = `${baseT}scale(${flipX ? -zoom : zoom}, ${zoom}) rotate(${rotation}deg)`;
+      v.style.transform = `${baseT}scale(${flipX ? -effZoom : effZoom}, ${effZoom}) rotate(${rotation}deg)`;
       this.videoMutationObserver?.takeRecords();
     }
     this.updateStatusLED();
@@ -5072,10 +5727,12 @@ class MobileVideoController {
   }
 
   _syncLateAudioFx(v) {
-    if (!v || (!this.boosterEnabled && !this.voiceClarity) || this.audioNodes.has(v)) return;
+    const needProf = this.audioProfile !== 'off' || this.voiceClarity;
+    if (!v || (!this.boosterEnabled && !needProf && !this.monoAudio) || this.audioNodes.has(v)) return;
     if (!this._isCorsBlocked(v)) {
       if (this.boosterEnabled) this.updateVolume(this.settings.volume, false);
-      if (this.voiceClarity) this.applyVoiceClarity(v);
+      if (needProf) this.setAudioProfile(this.audioProfile !== 'off' ? this.audioProfile : 'voice', v);
+      if (this.monoAudio && this.setupAudioBooster(v)) this._syncAudioRouting(v);
     }
     this._syncBoostUI?.();
   }
@@ -5094,28 +5751,41 @@ class MobileVideoController {
   _syncAudioRouting(video) {
     const nd = video && this.audioNodes.get(video);
     if (!nd?.source || !this.sharedAudioCtx) return;
-    const wantFx = Boolean(this.boosterEnabled || this.voiceClarity);
+    const needNight = this.audioProfile === 'night';
+    const needMono = Boolean(this.monoAudio);
+    const wantFx = Boolean(this.boosterEnabled || this.audioProfile !== 'off' || this.voiceClarity || needMono);
+    const routeKey = wantFx ? `fx${needNight ? '+n' : ''}${needMono ? '+m' : ''}` : 'bypass';
+    const disconnectMutable = () => {
+      try { nd.source.disconnect(); } catch {}
+      try { nd.vocal.disconnect(); } catch {}
+      try { nd.compressor.disconnect(); } catch {}
+      try { nd.gainNode.disconnect(); } catch {}
+      try { nd.monoNode.disconnect(); } catch {}
+    };
     if (wantFx) {
       clearTimeout(nd.bypassTimer); nd.bypassTimer = null;
-      if (nd.fxActive) return;
+      if (nd.fxActive && nd.routeKey === routeKey) return;
       try {
-        nd.source.disconnect();
-        nd.compressor.disconnect();
+        disconnectMutable();
         nd.source.connect(nd.hp);
-        nd.compressor.connect(this.sharedAudioCtx.destination);
+        if (needNight) { nd.vocal.connect(nd.compressor); nd.compressor.connect(nd.gainNode); }
+        else nd.vocal.connect(nd.gainNode);
+        if (needMono) { nd.gainNode.connect(nd.monoNode); nd.monoNode.connect(this.sharedAudioCtx.destination); }
+        else nd.gainNode.connect(this.sharedAudioCtx.destination);
         nd.fxActive = true;
+        nd.routeKey = routeKey;
       } catch {}
     } else {
-      if (!nd.fxActive) return;
+      if (!nd.fxActive && nd.routeKey === 'bypass') return;
       clearTimeout(nd.bypassTimer);
       nd.bypassTimer = setTimeout(() => {
         nd.bypassTimer = null;
-        if ((video === this.activeVideo && (this.boosterEnabled || this.voiceClarity)) || !nd.fxActive || !this.sharedAudioCtx) return;
+        if ((video === this.activeVideo && (this.boosterEnabled || this.audioProfile !== 'off' || this.voiceClarity || this.monoAudio)) || (!nd.fxActive && nd.routeKey === 'bypass') || !this.sharedAudioCtx) return;
         try {
-          nd.source.disconnect();
-          nd.compressor.disconnect();
+          disconnectMutable();
           nd.source.connect(this.sharedAudioCtx.destination);
           nd.fxActive = false;
+          nd.routeKey = 'bypass';
         } catch {}
       }, 80);
     }
@@ -5143,31 +5813,63 @@ class MobileVideoController {
       const source = this.sharedAudioCtx.createMediaElementSource(video);
       const hp = this.sharedAudioCtx.createBiquadFilter();
       hp.type = 'highpass'; hp.frequency.setValueAtTime(10, now); hp.Q.setValueAtTime(0.7, now);
+      const bass = this.sharedAudioCtx.createBiquadFilter();
+      bass.type = 'lowshelf'; bass.frequency.setValueAtTime(90, now); bass.gain.setValueAtTime(0, now);
       const vocal = this.sharedAudioCtx.createBiquadFilter();
       vocal.type = 'peaking'; vocal.frequency.setValueAtTime(2800, now); vocal.Q.setValueAtTime(1.0, now); vocal.gain.setValueAtTime(0, now);
       const gainNode = this.sharedAudioCtx.createGain();
       const comp = this.sharedAudioCtx.createDynamicsCompressor();
-      comp.threshold.setValueAtTime(-6, now); comp.knee.setValueAtTime(12, now);
-      comp.ratio.setValueAtTime(12, now); comp.attack.setValueAtTime(0.003, now); comp.release.setValueAtTime(0.25, now);
-      hp.connect(vocal); vocal.connect(gainNode); gainNode.connect(comp);
-      source.connect(hp); comp.connect(this.sharedAudioCtx.destination);
-      this.audioNodes.set(video, { source, hp, vocal, gainNode, compressor: comp, fxActive: true });
+      comp.threshold.setValueAtTime(-24, now); comp.knee.setValueAtTime(18, now);
+      comp.ratio.setValueAtTime(8, now); comp.attack.setValueAtTime(0.005, now); comp.release.setValueAtTime(0.25, now);
+      const monoNode = this.sharedAudioCtx.createGain();
+      monoNode.channelCount = 1;
+      monoNode.channelCountMode = 'explicit';
+      monoNode.channelInterpretation = 'speakers';
+      hp.connect(bass); bass.connect(vocal);
+      this.audioNodes.set(video, { source, hp, bass, vocal, gainNode, compressor: comp, monoNode, fxActive: false, routeKey: '' });
       this._syncAudioRouting(video);
       return true;
     } catch { this.audioNodes.set(video, null); return false; }
   }
 
-  applyVoiceClarity(video) {
-    if (!video) return false;
-    if (this.voiceClarity && !this.setupAudioBooster(video)) return false;
-    const nd = this.audioNodes.get(video);
-    if (!nd?.hp || !nd?.vocal || !this.sharedAudioCtx) return !this.voiceClarity;
-    if (this.voiceClarity) this._syncAudioRouting(video);
-    const now = this.sharedAudioCtx.currentTime;
-    nd.hp.frequency.setTargetAtTime(this.voiceClarity ? 150 : 10, now, 0.02);
-    nd.vocal.gain.setTargetAtTime(this.voiceClarity ? 5.5 : 0, now, 0.02);
-    if (!this.voiceClarity) this._syncAudioRouting(video);
+  setAudioProfile(profile, video = this.activeVideo) {
+    const p = (profile === 'voice' || profile === 'night' || profile === 'bass') ? profile : 'off';
+    if (p !== 'off' && (!video || !this.setupAudioBooster(video))) return false;
+    this.audioProfile = p;
+    this.voiceClarity = (p === 'voice');
+    const nd = video && this.audioNodes.get(video);
+    if (nd?.hp && nd?.vocal && this.sharedAudioCtx) {
+      if (p !== 'off') this._syncAudioRouting(video);
+      const now = this.sharedAudioCtx.currentTime;
+      const cfg = {
+        off: { hp: 10, bass: 0, vocal: 0 },
+        voice: { hp: 150, bass: -2, vocal: 5.5 },
+        night: { hp: 80, bass: -2, vocal: 2 },
+        bass: { hp: 28, bass: 6.5, vocal: 0 }
+      }[p];
+      nd.hp.frequency.setTargetAtTime(cfg.hp, now, 0.02);
+      if (nd.bass) nd.bass.gain.setTargetAtTime(cfg.bass, now, 0.02);
+      nd.vocal.gain.setTargetAtTime(cfg.vocal, now, 0.02);
+      if (p === 'off') this._syncAudioRouting(video);
+      this._applyAudioLevel(this.settings.volume);
+    }
+    this._syncBoostUI?.();
+    this.updateStatusLED();
     return true;
+  }
+
+  toggleMonoAudio(video = this.activeVideo) {
+    const next = !this.monoAudio;
+    if (next && (!video || !this.setupAudioBooster(video))) return false;
+    this.monoAudio = next;
+    if (video) this._syncAudioRouting(video);
+    this._syncBoostUI?.();
+    this.updateStatusLED();
+    return true;
+  }
+
+  applyVoiceClarity(video) {
+    return this.setAudioProfile(this.voiceClarity ? 'voice' : 'off', video);
   }
 
   updateVolume(value, isUser = false) {
@@ -5207,6 +5909,12 @@ class MobileVideoController {
     this.updateMuteButtonIcon(); this.updateStatusLED();
   }
 
+  _getTargetGain(vol) {
+    const boostGain = (this.boosterEnabled && vol > 100) ? this.clamp(vol, 100, 300) / 100 : 1;
+    const makeup = this.audioProfile === 'night' ? 1.45 : 1;
+    return Math.min(3.5, boostGain * makeup);
+  }
+
   _applyAudioLevel(vol) {
     const v = this.activeVideo, nd = this.audioNodes.get(v);
     if (this.boosterEnabled) {
@@ -5214,13 +5922,13 @@ class MobileVideoController {
       const n2 = this.audioNodes.get(v);
       if (vol <= 100 || !n2?.gainNode) {
         this._setNativeVolume(v, this.clamp(vol, 0, 100) / 100);
-        if (n2?.gainNode) this._setGainValue(n2, 1);
+        if (n2?.gainNode) this._setGainValue(n2, this._getTargetGain(vol));
       } else {
         this._setNativeVolume(v, 1);
-        this._setGainValue(n2, this.clamp(vol, 100, 300) / 100);
+        this._setGainValue(n2, this._getTargetGain(vol));
       }
     } else {
-      if (nd?.gainNode) this._setGainValue(nd, 1);
+      if (nd?.gainNode) this._setGainValue(nd, this._getTargetGain(Math.min(vol, 100)));
       this._syncAudioRouting(v);
       this._setNativeVolume(v, this.clamp(vol, 0, 100) / 100);
     }
@@ -5423,8 +6131,8 @@ ${M} button.mvc-tele-badge{flex:1;min-width:0;contain:content;text-align:left;pa
 @media(hover:hover){${M} button.mvc-tele-badge:hover{background:var(--mvc-ctrl-hover)}}
 ${M} button.mvc-tele-badge.mvc-tele-live{color:var(--mvc-danger-fg);border-color:var(--mvc-danger-bd);background:var(--mvc-danger-bg)}
 ${M} button.mvc-tele-badge:active{transform:scale(.97)}
-.mvc-head-acts{display:flex;gap:4.5px;flex-shrink:0}
-${M} button.mvc-icon-btn{width:29px;height:29px;border-radius:var(--mvc-r-ctrl);color:var(--mvc-text);display:inline-flex;align-items:center;justify-content:center;background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);transition:transform .12s cubic-bezier(.22,1,.36,1),background .14s ease,border-color .14s ease}
+.mvc-head-acts{display:flex;gap:3.5px;flex-shrink:0}
+${M} button.mvc-icon-btn{width:27px;height:27px;border-radius:var(--mvc-r-ctrl);color:var(--mvc-text);display:inline-flex;align-items:center;justify-content:center;background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);transition:transform .12s cubic-bezier(.22,1,.36,1),background .14s ease,border-color .14s ease}
 @media(hover:hover){${M} button.mvc-icon-btn:hover{background:var(--mvc-ctrl-hover)}}
 ${M} button.mvc-icon-btn.mvc-icon-lit{color:var(--mvc-accent-hi);background:var(--mvc-accent-subtle);border-color:var(--mvc-accent-border)}
 ${M} button.mvc-icon-btn.mvc-icon-danger{color:var(--mvc-danger-fg);background:var(--mvc-danger-bg);border-color:var(--mvc-danger-bd)}
@@ -5452,6 +6160,7 @@ ${M} select.mvc-settings-select{background:var(--mvc-inp-bg);border:.5px solid v
 ${M} select.mvc-settings-select option{background:var(--mvc-opt-bg);color:var(--mvc-opt-fg)}
 .mvc-segmented-group{display:inline-flex;align-items:center;background:var(--mvc-well-bg);border:.5px solid var(--mvc-well-bd);border-radius:var(--mvc-r-track);padding:2.5px;gap:2px;flex:1}
 ${M} button.mvc-seg-btn{flex:1;border:0;background:transparent;color:var(--mvc-muted);font-size:10.8px;font-weight:650;padding:4.5px 5px;border-radius:var(--mvc-r-seg);white-space:nowrap;transition:color .14s ease,background .14s ease}
+${M} .mvc-seg-compact button.mvc-seg-btn{padding:4.5px 2.5px;font-size:10.3px}
 ${M} button.mvc-seg-btn.mvc-seg-active{background:var(--mvc-tab-active-bg);color:var(--mvc-tab-active-fg);box-shadow:0 1.5px 5px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.32)}
 .mvc-sleep-custom-row{display:none;align-items:center;gap:5px;padding-top:1px}
 .mvc-sleep-custom-row.mvc-open{display:flex}

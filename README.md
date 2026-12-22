@@ -1,4 +1,4 @@
-# 💎 Open Video Controller (Crystal Pro) — v30.1.10
+# 💎 Open Video Controller (Crystal Pro) — v30.2.4
 
 **Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC** — available both as a standalone **Firefox MV3 Add-on** (Desktop & Android) and a zero-dependency **Userscript** (`@grant none`).
 
@@ -12,10 +12,10 @@
 
 - **🧠 Smart Speed Arbitration (TLA+-Verified VSC v0.11.2 Engine):** Stops sites, ads, and seek events from silently resetting your playback speed, while cleanly adopting manual native player speed changes and preserving YouTube's native `2×` press-and-hold without fighting.
 - **⚡ 120Hz GPU-Isolated Glide Speed Slider (`0.10× – 16.00×`):** Instant live audio feedback while sliding, magnetic snap points, zero pill repaint or layout shift mid-slide, and passive touch handling on Android Firefox/Chrome.
-- **🧊 Crystal Dewdrop Pro UI + 9 Add-on Themes:** Rimless liquid-glass floating pill with auto-fade, Fullscreen / Shadow DOM / `<dialog>` / Dark Reader precision, plus **9 themes** (`Dewdrop`, `Hydro`, `Prism`, `Vision`, `Obsidian`, `Ceramic`, `Cinema`, `Aurora`, `Classic`), **3 dock sizes**, **Per-Site Rules**, **Per-Site Speed Memory**, **Custom CSS**, **Custom Modifier Shortcuts**, **Live Speed Deck**, and **JSON Backup/Restore** in the Firefox Add-on.
+- **🧊 Crystal Dewdrop Pro UI + 9 Add-on Themes & 1-Tap Site Bar:** Rimless liquid-glass floating pill with auto-fade, Fullscreen / Shadow DOM / `<dialog>` / Dark Reader precision, plus a compact **2-column theme grid**, **1-Tap Current Site Bar** (`Disable` / `Pin Speed` with zero extra permissions), **3 dock sizes**, **Per-Site Rules**, **Per-Site Speed & Optional Per-Site Volume Memory**, **Custom CSS**, **Custom Modifier Shortcuts**, **Live Speed Deck**, and **JSON Backup/Restore** in the Firefox Add-on.
 - **📱 Physics Reels & Shorts Engine:** Tracks YouTube Shorts, Facebook Reels, Instagram, X/Twitter, and Reddit feeds smoothly without blocking native vertical swipes.
-- **🎧 0ms Zero-Spike Headphone Safety + 300% DRC Audio Booster + Voice Clarity:** Instant volume guard prevents sudden 100% volume blasts on video switches, paired with a WebAudio Dynamic Range Compressor and full **HTML5 `<audio>`** player support.
-- **🎛️ Visuals, Markers, A–B Loop & Screen-Off Sleep Timer:** `50%–300%` Zoom, `90°` Rotate, Mirror Flip, 1-tap Color Grades + fine filters, Time Markers (`;` / `'`), A–B Loop, Live ETA, PiP, and a 5-second fade-out Sleep Timer that works on auto-advancing playlists even with the screen off.
+- **🎧 0ms Zero-Spike Headphone Safety + Raw 300% Booster + Audio Profiles & Mono:** Instant volume guard prevents sudden 100% volume blasts on video switches; raw un-limited **300% WebAudio Booster** (no squashing limiter), session-only **Audio Profiles** (`Voice Clarity`, `Night Mode` dynamic compressor + makeup gain, `Bass Boost`), **Stereo → Mono** downmix, and full **HTML5 `<audio>`** player support.
+- **📸 1-Tap Screenshot, Frame-by-Frame Step, Smart Rotate, A–B Loop & Sleep Timer (`End`):** 1-tap PNG video screenshot (`Shift+S`) preserving rotation/mirror/color filters, `−1f / +1f` frame stepping (`,` / `.`), `50%–300%` Zoom, `90°/270°` Auto-Fit Rotate, Mirror Flip, 1-tap Color Grades + fine filters, Time Markers (`;` / `'`), precision rAF A–B Loop with instant jump, Live ETA, PiP, and a Sleep Timer with live countdown & **End of Video** mode.
 - **🛡️ 100% Clean, Private & Zero-Monkey-Patch:** `@grant none`, `permissions: ["storage"]` only, zero `innerHTML`/`eval`/`console.*`, and zero prototype or `attachShadow` overrides.
 
 ---
@@ -30,12 +30,13 @@ Floating pill layout: `[ ⏪ Rewind | ▶️ Play/Pause | 1.00× Speed | ⏩ For
 | **▶️ Play / Pause** | Play / Pause / Replay | **Hold:** Reset pill to default video corner |
 | **⚡ Speed** | 3-row Preset + Custom Speed menu | **Slide Up/Down:** Live `0.10×–16.00×` Glide · **Wheel:** `±0.05×` (`Shift`: `±0.10×`) · **Hold:** Toggle `1.00× ↔ Fast` |
 | **⏩ Forward** | Forward by Skip Step (`10s`) | **Hold:** Quick-Skip menu (`+5s` to `+60s`) |
-| **⚙️ Settings** | 3-Tab Bento Settings + Live ETA | **Hold & Release:** Temporary `2.0×` Speed Boost |
+| **⚙️ Settings** | 3-Tab Bento Settings + 1-Tap Camera + Live ETA | **Hold & Release:** Temporary `2.0×` Speed Boost |
 
 **Default PC Keyboard Shortcuts** *(auto-paused inside inputs & IME composition; customizable in the Firefox Add-on)*:
 - `[` / `S` and `]` / `D`: Decrease / Increase speed by `0.10×`
 - `\` / `R`: Toggle `1.00×` ↔ last custom speed · `G`: Toggle Fast speed (`1.80×` ↔ `1.00×`)
 - `Z` / `X` *(or `←` / `→` outside YouTube)*: Rewind / Forward
+- `,` / `.` *(outside YouTube)*: Frame Step `−1f` / `+1f` · `Shift+S`: 1-Tap PNG Screenshot
 - `;` / `'`: Set Time Marker / Jump to Marker & Return
 - `Space` *(outside YouTube)*: Play / Pause · `P`: PiP · `H` / `V`: Hide / Show pill · `Esc`: Close menu
 

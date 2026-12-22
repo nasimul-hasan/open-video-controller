@@ -17,9 +17,12 @@
   let exclusiveKeys = false;
   let speedScope = 'site';
   let siteSpeeds = {};
+  let volScope = 'global';
+  let siteVolumes = {};
   let lastCmdId = '';
 
   const MAX_SITE_SPEEDS = 200;
+  const MAX_SITE_VOLUMES = 200;
   const getSiteHost = () => {
     try {
       const h = (location.hostname || '').replace(/^(www|m)\./i, '').toLowerCase();
@@ -43,6 +46,21 @@
     return out;
   };
 
+  const sanitizeSiteVolumes = raw => {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    const entries = Object.entries(raw).filter(([h, v]) => (
+      typeof h === 'string' && h && h.length <= 160 && v &&
+      Number.isFinite(Number(v.v)) && Number(v.v) >= 1 && Number(v.v) <= 100
+    ));
+    entries.sort((a, b) => (Number(b[1].t) || 0) - (Number(a[1].t) || 0));
+    for (let i = 0; i < Math.min(entries.length, MAX_SITE_VOLUMES); i++) {
+      const [h, v] = entries[i];
+      out[h.toLowerCase()] = { v: Math.min(100, Math.max(1, Math.round(Number(v.v)))), t: Number(v.t) || 0 };
+    }
+    return out;
+  };
+
   const DEFAULT_SITE_RULES = [
     { pattern: 'imgur.com', enabled: false, speed: null },
     { pattern: 'teams.microsoft.com', enabled: false, speed: null },
@@ -60,6 +78,9 @@
     'mvc_addon_exclusive_keys',
     'mvc_addon_speed_scope',
     'mvc_site_speeds',
+    'mvc_addon_vol_scope',
+    'mvc_site_volumes',
+    'mvc_active_site',
     'mvc_popup_cmd'
   ]);
 
@@ -178,11 +199,51 @@
     }).catch(() => {});
   };
 
+  let siteVolWriteChain = Promise.resolve();
+  const persistSiteVolumePatch = (host, entryOrNull) => {
+    const hKey = String(host || '').toLowerCase();
+    if (!hKey) return;
+    if (entryOrNull) {
+      siteVolumes[hKey] = entryOrNull;
+      siteVolumes = sanitizeSiteVolumes(siteVolumes);
+    } else {
+      delete siteVolumes[hKey];
+    }
+    if (!loaded) dirty.add('mvc_site_volumes');
+    selfWriteAt.set('mvc_site_volumes', performance.now());
+    pendingWrites.set('mvc_site_volumes', (pendingWrites.get('mvc_site_volumes') || 0) + 1);
+    const finishWrite = () => {
+      selfWriteAt.set('mvc_site_volumes', performance.now());
+      const n = (pendingWrites.get('mvc_site_volumes') || 1) - 1;
+      if (n <= 0) pendingWrites.delete('mvc_site_volumes');
+      else pendingWrites.set('mvc_site_volumes', n);
+    };
+    siteVolWriteChain = siteVolWriteChain.then(async () => {
+      try {
+        const freshRaw = await readStorageKey('mvc_site_volumes');
+        const merged = sanitizeSiteVolumes(freshRaw);
+        const latestOwn = siteVolumes[hKey] || null;
+        if (latestOwn) merged[hKey] = latestOwn;
+        else delete merged[hKey];
+        const cleanMerged = sanitizeSiteVolumes(merged);
+        siteVolumes = Object.assign({}, cleanMerged);
+        const r = storeApi.set({ mvc_site_volumes: cleanMerged });
+        if (r && typeof r.then === 'function') await r.catch(() => {});
+      } catch {} finally {
+        finishWrite();
+      }
+    }).catch(() => {});
+  };
+
   const memStore = {
     getItem: k => {
       if (k === 'mvc_last_rate' && speedScope === 'site') {
         const entry = siteSpeeds[SITE_HOST];
         return (entry && Number.isFinite(entry.r)) ? String(entry.r) : null;
+      }
+      if (k === 'mvc_volume' && volScope === 'site') {
+        const entry = siteVolumes[SITE_HOST];
+        return (entry && Number.isFinite(entry.v)) ? String(entry.v) : null;
       }
       return mem.has(k) ? mem.get(k) : null;
     },
@@ -191,6 +252,14 @@
         const n = parseFloat(v);
         if (Number.isFinite(n) && n >= 0.1 && n <= 16) {
           persistSiteSpeedPatch(SITE_HOST, { r: Math.round(n * 100) / 100, t: Date.now() });
+        }
+        return;
+      }
+      if (k === 'mvc_volume' && volScope === 'site') {
+        const n = parseFloat(v);
+        if (Number.isFinite(n) && n > 0) {
+          const clamped = Math.min(100, Math.max(1, Math.round(n)));
+          persistSiteVolumePatch(SITE_HOST, { v: clamped, t: Date.now() });
         }
         return;
       }
@@ -206,6 +275,10 @@
     removeItem: k => {
       if (k === 'mvc_last_rate' && speedScope === 'site') {
         persistSiteSpeedPatch(SITE_HOST, null);
+        return;
+      }
+      if (k === 'mvc_volume' && volScope === 'site') {
+        persistSiteVolumePatch(SITE_HOST, null);
         return;
       }
       mem.delete(k);
@@ -261,6 +334,8 @@
     if (volMode === 'removed') {
       ctrl.boosterEnabled = false;
       ctrl.voiceClarity = false;
+      ctrl.audioProfile = 'off';
+      ctrl.monoAudio = false;
       ctrl._userMuted = false;
       if (v) {
         const nd = ctrl.audioNodes?.get?.(v);
@@ -268,6 +343,7 @@
         if (nd?.hp && nd?.vocal && ctrl.sharedAudioCtx) {
           const t = ctrl.sharedAudioCtx.currentTime;
           nd.hp.frequency.setTargetAtTime(10, t, 0.02);
+          if (nd.bass) nd.bass.gain.setTargetAtTime(0, t, 0.02);
           nd.vocal.gain.setTargetAtTime(0, t, 0.02);
         }
         ctrl._syncAudioRouting(v);
@@ -412,7 +488,10 @@
     hideUI: 'h', hideUIAlt: 'v',
     volUp: 'None', volUpAlt: 'None',
     volDown: 'None', volDownAlt: 'None',
-    mute: 'None', muteAlt: 'None'
+    mute: 'None', muteAlt: 'None',
+    screenshot: 'Shift+s', screenshotAlt: 'None',
+    frameBack: ',', frameBackAlt: 'None',
+    frameFwd: '.', frameFwdAlt: 'None'
   };
   ctrl.customKeys = Object.assign({}, DEFAULT_KEYS);
 
@@ -624,6 +703,12 @@
     } else if (hit(k.mute, k.muteAlt)) {
       consumeKey(e); this.toggleMute(); this.flashPillBriefly?.();
       this.showToast(this.activeVideo.muted ? '🔇 Muted' : `🔊 ${Math.round(this._getDisplayVolume())}%`);
+    } else if (hit(k.screenshot, k.screenshotAlt)) {
+      consumeKey(e); this.takeScreenshot?.(); this.flashPillBriefly?.();
+    } else if (hit(k.frameBack, k.frameBackAlt) && !(isYT && !exclusiveKeys && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && (e.key === ',' || e.code === 'Comma'))) {
+      consumeKey(e); this.stepFrame?.(-1); this.flashPillBriefly?.();
+    } else if (hit(k.frameFwd, k.frameFwdAlt) && !(isYT && !exclusiveKeys && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && (e.key === '.' || e.code === 'Period'))) {
+      consumeKey(e); this.stepFrame?.(1); this.flashPillBriefly?.();
     } else {
       handled = false;
     }
@@ -709,11 +794,67 @@
     } catch {}
   };
 
+  /* ==================== 5B. ZERO-PERMISSION ACTIVE-SITE REPORTER ==================== */
+  let activeSiteTimer = null;
+  let lastActiveSiteSig = '';
+  const isTopFrame = (() => { try { return window === window.top; } catch { return false; } })();
+
+  const publishActiveSite = (force = false) => {
+    if (!isTopFrame || document.hidden || !SITE_HOST || SITE_HOST.startsWith('__')) return;
+    if (ctrl.mode === 'slide') return;
+    clearTimeout(activeSiteTimer);
+    activeSiteTimer = setTimeout(() => {
+      activeSiteTimer = null;
+      if (document.hidden || ctrl.mode === 'slide') return;
+      const v = ctrl.activeVideo;
+      const rate = (v?.isConnected && Number.isFinite(v.playbackRate))
+        ? Math.round(v.playbackRate * 100) / 100
+        : (Number.isFinite(ctrl.settings?.last_rate) ? Math.round(ctrl.settings.last_rate * 100) / 100 : 1);
+      const hasMedia = Boolean(v?.isConnected);
+      const disabled = Boolean(ctrl._siteDisabled);
+      const sig = `${SITE_HOST}|${rate}|${hasMedia ? 1 : 0}|${disabled ? 1 : 0}`;
+      if (!force && sig === lastActiveSiteSig) return;
+      lastActiveSiteSig = sig;
+      try {
+        const r = storeApi.set({
+          mvc_active_site: {
+            host: SITE_HOST,
+            rate,
+            hasMedia,
+            disabled,
+            ts: Date.now()
+          }
+        });
+        r?.catch?.(() => {});
+      } catch {}
+    }, force ? 40 : 200);
+  };
+
+  if (isTopFrame) {
+    if (typeof ctrl.setActiveVideo === 'function') {
+      const origSetActive = ctrl.setActiveVideo.bind(ctrl);
+      ctrl.setActiveVideo = function (v, opts) {
+        const prev = ctrl.activeVideo;
+        const ret = origSetActive(v, opts);
+        if (prev !== ctrl.activeVideo) publishActiveSite(false);
+        return ret;
+      };
+    }
+    if (typeof ctrl.updateSpeedDisplay === 'function') {
+      const origUpdSpd = ctrl.updateSpeedDisplay.bind(ctrl);
+      ctrl.updateSpeedDisplay = function () {
+        const ret = origUpdSpd();
+        if (ctrl.mode !== 'slide') publishActiveSite(false);
+        return ret;
+      };
+    }
+  }
+
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) flushPendingPopupCmd();
+    if (!document.hidden) { flushPendingPopupCmd(); publishActiveSite(true); }
   }, { passive: true });
-  window.addEventListener('focus', flushPendingPopupCmd, { passive: true });
-  window.addEventListener('pageshow', flushPendingPopupCmd, { passive: true });
+  window.addEventListener('focus', () => { flushPendingPopupCmd(); publishActiveSite(true); }, { passive: true });
+  window.addEventListener('pageshow', () => { flushPendingPopupCmd(); publishActiveSite(true); }, { passive: true });
 
   /* ==================== 6. SINGLE HYDRATION & LIVE SYNC ==================== */
   const hydrate = data => {
@@ -729,6 +870,14 @@
         const loadedMap = sanitizeSiteSpeeds(data.mvc_site_speeds);
         if (dirty.has('mvc_site_speeds') && siteSpeeds[SITE_HOST]) loadedMap[SITE_HOST] = siteSpeeds[SITE_HOST];
         siteSpeeds = loadedMap;
+      }
+      if (data.mvc_addon_vol_scope === 'global' || data.mvc_addon_vol_scope === 'site') {
+        volScope = data.mvc_addon_vol_scope;
+      }
+      if (data.mvc_site_volumes && typeof data.mvc_site_volumes === 'object') {
+        const loadedVolMap = sanitizeSiteVolumes(data.mvc_site_volumes);
+        if (dirty.has('mvc_site_volumes') && siteVolumes[SITE_HOST]) loadedVolMap[SITE_HOST] = siteVolumes[SITE_HOST];
+        siteVolumes = loadedVolMap;
       }
       if (Array.isArray(data.mvc_addon_site_rules)) siteRules = data.mvc_addon_site_rules;
       if (data.mvc_addon_config) applyPopupConfig(data.mvc_addon_config);
@@ -747,6 +896,7 @@
       else ctrl.evaluateActive();
     }
     flushPendingPopupCmd();
+    publishActiveSite(true);
   };
 
   try {
@@ -772,6 +922,7 @@
           : DEFAULT_SITE_RULES.slice();
       }
       syncSiteAndPowerState();
+      publishActiveSite(false);
     }
     if (changes.mvc_popup_cmd !== undefined) {
       if (changes.mvc_popup_cmd.newValue) handlePopupCommand(changes.mvc_popup_cmd.newValue);
@@ -815,6 +966,35 @@
       }
     }
 
+    if (changes.mvc_addon_vol_scope !== undefined) {
+      const nextVolScope = changes.mvc_addon_vol_scope.newValue === 'site' ? 'site' : 'global';
+      if (nextVolScope !== volScope) {
+        volScope = nextVolScope;
+        runtimeChanged = true;
+        if (memStore.getItem('mvc_volume') !== null) volMode = 'updated';
+      }
+    }
+
+    if (changes.mvc_site_volumes !== undefined) {
+      const incomingVol = sanitizeSiteVolumes(changes.mvc_site_volumes.newValue);
+      const isEchoVol = (pendingWrites.get('mvc_site_volumes') || 0) > 0 || now - (selfWriteAt.get('mvc_site_volumes') || -1e9) < 120;
+      if (isEchoVol) {
+        const ownVol = siteVolumes[SITE_HOST];
+        const mergedVol = Object.assign({}, incomingVol);
+        if (ownVol) mergedVol[SITE_HOST] = ownVol;
+        else delete mergedVol[SITE_HOST];
+        siteVolumes = sanitizeSiteVolumes(mergedVol);
+      } else {
+        const prevHostVol = siteVolumes[SITE_HOST]?.v;
+        siteVolumes = incomingVol;
+        const nextHostVol = siteVolumes[SITE_HOST]?.v;
+        if (volScope === 'site' && nextHostVol !== prevHostVol) {
+          runtimeChanged = true;
+          volMode = nextHostVol !== undefined ? 'updated' : 'removed';
+        }
+      }
+    }
+
     for (const [k, ch] of Object.entries(changes)) {
       if (!isRuntimeKey(k)) continue;
       if ((pendingWrites.get(k) || 0) > 0 || now - (selfWriteAt.get(k) || -1e9) < 120) continue;
@@ -822,6 +1002,7 @@
         if (mem.has(k) || k === 'mvc_volume') {
           mem.delete(k);
           if (k === 'mvc_last_rate' && speedScope === 'site') continue;
+          if (k === 'mvc_volume' && volScope === 'site') continue;
           runtimeChanged = true;
           if (k === 'mvc_volume') volMode = 'removed';
           if (k === 'mvc_last_rate' && speedScope === 'global') {
@@ -838,9 +1019,13 @@
               runtimeChanged = true;
               rateUpdated = true;
             }
+          } else if (k === 'mvc_volume') {
+            if (volScope === 'global') {
+              runtimeChanged = true;
+              volMode = 'updated';
+            }
           } else {
             runtimeChanged = true;
-            if (k === 'mvc_volume') volMode = 'updated';
             if (k === 'mvc_defaultSpeed' && !ctrl._hasSessionSpeed && (speedScope !== 'site' || !siteSpeeds[SITE_HOST])) {
               reconcileAuthority = true;
             }
