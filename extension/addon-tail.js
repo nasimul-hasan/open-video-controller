@@ -107,7 +107,7 @@
   const compilePattern = raw => {
     if (typeof raw !== 'string') return null;
     const pattern = raw.replace(regStrip, '');
-    if (!pattern) return null;
+    if (!pattern || pattern.length > 200) return null;
     if (pattern.startsWith('/')) {
       try {
         const parts = pattern.split('/');
@@ -115,23 +115,27 @@
         const hasFlags = regEndsWithFlags.test(pattern);
         const flags = hasFlags ? parts.pop() : '';
         const regex = parts.slice(1, hasFlags ? undefined : -1).join('/');
-        if (!regex) return null;
-        return new RegExp(regex, flags);
+        if (!regex || regex.length > 180) return null;
+        return { rx: new RegExp(regex, flags), hostOnly: false };
       } catch {
         return null;
       }
     }
     const escaped = escapeRegExp(pattern);
     const looksLikeDomain = pattern.includes('.') && !pattern.includes('/');
-    return looksLikeDomain ? new RegExp(`(^|\\.|//)${escaped}(\\/|:|$)`, 'i') : new RegExp(escaped, 'i');
+    return {
+      rx: looksLikeDomain ? new RegExp(`(^|\\.)${escaped}$`, 'i') : new RegExp(escaped, 'i'),
+      hostOnly: looksLikeDomain
+    };
   };
 
-  const matchSiteRule = (rules, href) => {
+  const matchSiteRule = (rules, href, hostname = location.hostname) => {
     if (!Array.isArray(rules) || !rules.length) return null;
+    const hostStr = String(hostname || '').toLowerCase();
     for (let i = 0; i < rules.length; i++) {
       const rule = rules[i];
-      const rx = typeof rule?.pattern === 'string' ? compilePattern(rule.pattern) : null;
-      if (rx && rx.test(href)) return rule;
+      const compiled = typeof rule?.pattern === 'string' ? compilePattern(rule.pattern) : null;
+      if (compiled && compiled.rx.test(compiled.hostOnly ? hostStr : href)) return rule;
     }
     return null;
   };
@@ -142,11 +146,13 @@
       ctrl.applySiteRule({ enabled: false, speed: null });
       return;
     }
-    const matched = matchSiteRule(siteRules, location.href);
+    const matched = matchSiteRule(siteRules, location.href, location.hostname);
     ctrl.applySiteRule(matched);
   };
 
+  ctrl._onUrlChange = syncSiteAndPowerState;
   window.addEventListener('popstate', syncSiteAndPowerState, { passive: true });
+  window.addEventListener('hashchange', syncSiteAndPowerState, { passive: true });
   window.addEventListener('yt-navigate-finish', syncSiteAndPowerState, { passive: true });
   try {
     if (typeof window.Navigation === 'function' && window.navigation instanceof window.Navigation && typeof window.navigation.addEventListener === 'function') {
@@ -293,7 +299,21 @@
 
   ctrl._storeChecked = true;
   ctrl._store = memStore;
-  ctrl._vibeGreeted = true;
+
+  let pendingSync = null;
+  let pendingSyncTimer = null;
+  const flushPendingSync = () => {
+    clearTimeout(pendingSyncTimer);
+    pendingSyncTimer = null;
+    if (!pendingSync) return;
+    if (ctrl.mode !== 'idle' || ctrl._isDraggingOwnVol) {
+      pendingSyncTimer = setTimeout(flushPendingSync, 140);
+      return;
+    }
+    const args = pendingSync;
+    pendingSync = null;
+    applySyncedSettings(args.volMode, args.rateUpdated, args.reconcileAuthority, args.reconcileAuthority);
+  };
 
   const applySyncedSettings = (volMode = 'none', rateUpdated = false, allowInitialApply = false, reconcileAuthority = false) => {
     const prevBoostVol = (volMode === 'none' && ctrl.boosterEnabled && ctrl.settings.volume > 100) ? ctrl.settings.volume : null;
@@ -404,7 +424,7 @@
     if (ctrl.ui?.settingsMenu) ctrl.syncSettingsUI();
   };
 
-  /* ==================== 3. GLOBAL MVC_VIBES GREETINGS ==================== */
+  /* ==================== 3. GLOBAL MVC_VIBES GREETINGS (DEFERRED FOR ZERO MENU LAG) ==================== */
   const getGlobalGreeting = () => {
     const now = new Date();
     const seen = (memStore.getItem('mvc_vibe_greet') || '').split(',').filter(Boolean);
@@ -444,8 +464,11 @@
     origToggle(menuEl, anchorEl);
     if (!greeted && loaded && menuEl === ctrl.ui?.settingsMenu && menuEl.style.display === 'flex') {
       greeted = true;
-      const msg = getGlobalGreeting();
-      if (msg) ctrl.showToast(msg, 2400);
+      // Defer Intl Islamic calendar initialization until after the menu paints (eliminates cold tap lag on Firefox Android)
+      setTimeout(() => {
+        const msg = getGlobalGreeting();
+        if (msg) ctrl.showToast(msg, 2400);
+      }, 160);
     }
   };
 
@@ -486,6 +509,7 @@
     playPause: 'Space', playPauseAlt: 'None',
     pip: 'p', pipAlt: 'None',
     hideUI: 'h', hideUIAlt: 'v',
+    openSettings: 'Shift+o', openSettingsAlt: 'None',
     volUp: 'None', volUpAlt: 'None',
     volDown: 'None', volDownAlt: 'None',
     mute: 'None', muteAlt: 'None',
@@ -538,9 +562,17 @@
         }
         fsRoot.querySelector?.('#mvc-styles')?.remove();
       }
+      const wrapRoot = ctrl.ui?.wrap?.getRootNode?.();
+      if (wrapRoot && wrapRoot !== document && wrapRoot !== fsRoot) {
+        if (oldSheet && wrapRoot.adoptedStyleSheets) {
+          try { wrapRoot.adoptedStyleSheets = wrapRoot.adoptedStyleSheets.filter(s => s !== oldSheet); } catch {}
+        }
+        wrapRoot.querySelector?.('#mvc-styles')?.remove();
+      }
       ctrl._sharedSheet = null;
       ctrl.injectStyles();
       if (ctrl._fsLayer?.isConnected) ctrl.ensureContainerStyles(ctrl._fsLayer);
+      if (ctrl.ui?.wrap?.isConnected) ctrl.ensureContainerStyles(ctrl.ui.wrap);
     }
     if (ctrl.ui) {
       if (ctrl.anyMenuOpen()) ctrl.hideAllMenus();
@@ -587,32 +619,28 @@
     return { ctrl: ctrlM, alt: altM, shift: shiftM, meta: metaM, key: rest };
   };
 
+  const CODE_FOR_CHAR = {
+    '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', ';': 'Semicolon',
+    "'": 'Quote', ',': 'Comma', '.': 'Period', '/': 'Slash', '-': 'Minus', '=': 'Equal', '`': 'Backquote'
+  };
+
   const matchKey = (e, configuredKey) => {
     const b = parseBinding(configuredKey);
     if (!b) return false;
-    if (Boolean(e.ctrlKey) !== b.ctrl || Boolean(e.altKey) !== b.alt || Boolean(e.shiftKey) !== b.shift || Boolean(e.metaKey) !== b.meta) {
-      return false;
-    }
     const ck = (b.key === ' ' || b.key.toLowerCase() === 'space') ? 'space' : b.key.toLowerCase();
     const pk = e.key === ' ' ? 'space' : (e.key || '').toLowerCase();
     const ascii = /^[\x20-\x7e]$/.test(e.key || '');
     const code = e.code || '';
+    const isImplicitShiftedSymbol = !b.shift && Boolean(e.shiftKey) && ascii && ck.length === 1 && pk === ck && ck.toLowerCase() === ck.toUpperCase() && !/^[0-9]$/.test(ck);
+    if (Boolean(e.ctrlKey) !== b.ctrl || Boolean(e.altKey) !== b.alt || Boolean(e.metaKey) !== b.meta) return false;
+    if (Boolean(e.shiftKey) !== b.shift && !isImplicitShiftedSymbol) return false;
     if (pk === ck) return true;
     if (!b.shift && ascii && ck.length === 1 && !/^(arrow|space)/.test(ck)) return false;
     if (ck === 'space' && code === 'Space') return true;
     if (ck.length === 1) {
       if (ck >= 'a' && ck <= 'z' && code === 'Key' + ck.toUpperCase()) return true;
       if (ck >= '0' && ck <= '9' && code === 'Digit' + ck) return true;
-      if (ck === '[' && code === 'BracketLeft') return true;
-      if (ck === ']' && code === 'BracketRight') return true;
-      if (ck === '\\' && code === 'Backslash') return true;
-      if (ck === ';' && code === 'Semicolon') return true;
-      if (ck === "'" && code === 'Quote') return true;
-      if (ck === ',' && code === 'Comma') return true;
-      if (ck === '.' && code === 'Period') return true;
-      if (ck === '/' && code === 'Slash') return true;
-      if (ck === '-' && code === 'Minus') return true;
-      if (ck === '=' && code === 'Equal') return true;
+      if (CODE_FOR_CHAR[ck] && code === CODE_FOR_CHAR[ck]) return true;
     }
     if (code && code.toLowerCase() === ck) return true;
     return false;
@@ -684,6 +712,8 @@
       consumeKey(e); this.togglePiP();
     } else if (hit(k.hideUI, k.hideUIAlt) && this.ui.wrap) {
       consumeKey(e); this.togglePillVisibility();
+    } else if (hit(k.openSettings, k.openSettingsAlt) && this.ui.settingsBtn) {
+      consumeKey(e); this.ensureSettingsMenu(); this.toggleMenu(this.ui.settingsMenu, this.ui.settingsBtn);
     } else if (hit(k.volUp, k.volUpAlt)) {
       consumeKey(e);
       const maxV = this.boosterEnabled ? 300 : 100;
@@ -745,7 +775,7 @@
     pendingPopupCmd = null;
     const v = ctrl.activeVideo;
     if (cmd.action === 'toggleHide') {
-      const hasMedia = Boolean(ctrl.ui?.wrap || v?.isConnected || document.querySelector('video,audio'));
+      const hasMedia = Boolean(ctrl.ui?.wrap || v?.isConnected || (isTopFrame && document.querySelector('video,audio')));
       if (!hasMedia) return;
       lastCmdId = cmd.id;
       ctrl.togglePillVisibility();
@@ -1033,8 +1063,20 @@
         }
       }
     }
-    if (runtimeChanged && ctrl.mode === 'idle' && !ctrl._isDraggingOwnVol) {
-      applySyncedSettings(volMode, rateUpdated, reconcileAuthority, reconcileAuthority);
+    if (runtimeChanged) {
+      if (ctrl.mode === 'idle' && !ctrl._isDraggingOwnVol) {
+        pendingSync = null;
+        clearTimeout(pendingSyncTimer);
+        pendingSyncTimer = null;
+        applySyncedSettings(volMode, rateUpdated, reconcileAuthority, reconcileAuthority);
+      } else {
+        pendingSync = {
+          volMode: volMode !== 'none' ? volMode : (pendingSync?.volMode || 'none'),
+          rateUpdated: Boolean(rateUpdated || pendingSync?.rateUpdated),
+          reconcileAuthority: Boolean(reconcileAuthority || pendingSync?.reconcileAuthority)
+        };
+        if (!pendingSyncTimer) pendingSyncTimer = setTimeout(flushPendingSync, 140);
+      }
     }
   });
 })();

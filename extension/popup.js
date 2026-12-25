@@ -31,6 +31,35 @@
 
   const ARRAY_KEYS = ['DEFAULT_SPEEDS', 'DEFAULT_SKIP_DURATIONS', 'DEFAULT_SLEEPS', 'DEFAULT_SNAP_POINTS'];
 
+  const CONFIG_BOUNDS = {
+    MIN_VIDEO_AREA: [100, 1000000],
+    EDGE: [0, 120],
+    DEFAULT_RIGHT_OFFSET: [0, 200],
+    REELS_BOTTOM_OFFSET: [0, 300],
+    CORNER_SNAP_DIST: [0, 200],
+    MAX_Z_INDEX: [1000, 2147483647],
+    UI_FADE_TIMEOUT: [300, 60000],
+    UI_FADE_OPACITY: [0.05, 1],
+    LONG_PRESS_DURATION_MS: [100, 2000],
+    LONG_PRESS_VIBRATE_MS: [0, 100],
+    DRAG_THRESHOLD: [2, 50],
+    SLIDER_SENSITIVITY: [0.0005, 0.05],
+    SLIDER_POWER: [0.5, 3],
+    SNAP_THRESHOLD: [0, 0.25],
+    SNAP_STRENGTH: [0, 1],
+    SPEED_TOAST_FADE_DELAY: [100, 5000],
+    MUTATION_DEBOUNCE_MS: [50, 2000],
+    STORAGE_DEBOUNCE_MS: [50, 2000],
+    VISIBILITY_GUARDIAN_DELAY: [50, 2000]
+  };
+
+  const ARRAY_BOUNDS = {
+    DEFAULT_SPEEDS: [0.1, 16],
+    DEFAULT_SKIP_DURATIONS: [1, 600],
+    DEFAULT_SLEEPS: [1, 600],
+    DEFAULT_SNAP_POINTS: [0.1, 16]
+  };
+
   const DEFAULT_KEYS = {
     speedDown: '[', speedDownAlt: 's',
     speedUp: ']', speedUpAlt: 'd',
@@ -43,6 +72,7 @@
     playPause: 'Space', playPauseAlt: 'None',
     pip: 'p', pipAlt: 'None',
     hideUI: 'h', hideUIAlt: 'v',
+    openSettings: 'Shift+o', openSettingsAlt: 'None',
     volUp: 'None', volUpAlt: 'None',
     volDown: 'None', volDownAlt: 'None',
     mute: 'None', muteAlt: 'None',
@@ -136,6 +166,18 @@
   };
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clampConfigVal = (k, n) => {
+    const b = CONFIG_BOUNDS[k];
+    return b ? clamp(n, b[0], b[1]) : n;
+  };
+  const sanitizeConfigArray = (k, rawArr) => {
+    const [lo, hi] = ARRAY_BOUNDS[k] || [0.1, 600];
+    const clean = (Array.isArray(rawArr) ? rawArr : [])
+      .filter(n => Number.isFinite(n) && n > 0)
+      .slice(0, 24)
+      .map(n => clamp(Math.round(n * 100) / 100, lo, hi));
+    return clean.length > 0 ? clean : DEFAULT_CONFIG[k];
+  };
 
   /* ==================== 1. POWER SWITCH & LIVE SPEED DECK ==================== */
   const renderPower = () => {
@@ -144,6 +186,7 @@
       powerToggleBtn.classList.toggle('off', !addonEnabled);
       powerToggleBtn.textContent = addonEnabled ? '⏻ ON' : '⏻ OFF';
     }
+    renderCurrentSiteBar();
   };
 
   if (powerToggleBtn) {
@@ -174,6 +217,17 @@
   });
 
   /* ==================== 1B. 1-TAP CURRENT SITE BAR ==================== */
+  const findMatchingHostRule = host => {
+    if (!host) return null;
+    for (let i = 0; i < siteRules.length; i++) {
+      const r = siteRules[i];
+      const pat = (r.pattern || '').trim().toLowerCase();
+      if (!pat || pat.startsWith('/') || pat.includes('/')) continue;
+      if (host === pat || host.endsWith('.' + pat)) return r;
+    }
+    return null;
+  };
+
   const renderCurrentSiteBar = () => {
     if (!currentSiteBar || !curSiteHost || !curSiteRate || !curSiteToggleBtn || !curSitePinBtn) return;
     const host = (activeSite && typeof activeSite.host === 'string' && activeSite.host && !activeSite.host.startsWith('__'))
@@ -191,12 +245,27 @@
       ? clamp(Math.round(Number(activeSite.rate) * 100) / 100, 0.1, 16)
       : 1.0;
     curSiteRate.textContent = `${rateNum.toFixed(2)}×`;
-    const rule = siteRules.find(r => r.pattern.toLowerCase() === host);
-    const isDis = Boolean(rule && rule.enabled === false);
-    const isPinned = Boolean(rule && rule.enabled !== false && Number.isFinite(Number(rule.speed)));
-    curSiteToggleBtn.textContent = isDis ? '✅ Enable' : '🚫 Disable';
-    curSiteToggleBtn.className = 'site-bar-btn ' + (isDis ? 'ok' : 'danger');
-    curSitePinBtn.textContent = isPinned ? `📌 ${Number(rule.speed).toFixed(2)}×` : `⚡ Pin ${rateNum.toFixed(2)}×`;
+    const exactRule = siteRules.find(r => r.pattern.toLowerCase() === host);
+    const parentRule = !exactRule ? findMatchingHostRule(host) : null;
+    const isExactDis = Boolean(exactRule && exactRule.enabled === false);
+    const isRuleDis = !isExactDis && addonEnabled && (Boolean(parentRule && parentRule.enabled === false) || Boolean(activeSite.disabled));
+    const isPinned = Boolean(exactRule && exactRule.enabled !== false && Number.isFinite(Number(exactRule.speed)));
+    if (isExactDis) {
+      curSiteToggleBtn.textContent = '✅ Enable';
+      curSiteToggleBtn.className = 'site-bar-btn ok';
+      curSiteToggleBtn.title = `Re-enable OVC on ${host}`;
+    } else if (isRuleDis) {
+      curSiteToggleBtn.textContent = '🚫 Rule Off';
+      curSiteToggleBtn.className = 'site-bar-btn ok';
+      curSiteToggleBtn.title = parentRule
+        ? `Disabled by parent rule "${parentRule.pattern}" — click to edit in Sites tab`
+        : 'Disabled by a Site Rule — click to edit in Sites tab';
+    } else {
+      curSiteToggleBtn.textContent = '🚫 Disable';
+      curSiteToggleBtn.className = 'site-bar-btn danger';
+      curSiteToggleBtn.title = `Disable OVC on ${host}`;
+    }
+    curSitePinBtn.textContent = isPinned ? `📌 ${Number(exactRule.speed).toFixed(2)}×` : `⚡ Pin ${rateNum.toFixed(2)}×`;
     curSitePinBtn.className = 'site-bar-btn' + (isPinned ? ' ok' : '');
     curSitePinBtn.title = isPinned ? `Unpin custom speed for ${host}` : `Pin ${rateNum.toFixed(2)}× as default for ${host}`;
   };
@@ -209,13 +278,21 @@
       siteRules.splice(idx, 1);
       renderSiteRules();
       persistSiteRules(`✅ Re-enabled OVC on ${host}`);
-    } else {
-      const entry = { pattern: host, enabled: false, speed: null };
-      if (idx !== -1) siteRules[idx] = entry;
-      else siteRules.unshift(entry);
-      renderSiteRules();
-      persistSiteRules(`🚫 Disabled OVC on ${host}`);
+      return;
     }
+    const parentRule = idx === -1 ? findMatchingHostRule(host) : null;
+    if (idx === -1 && addonEnabled && (Boolean(parentRule && parentRule.enabled === false) || Boolean(activeSite?.disabled))) {
+      switchTab('sites');
+      showStatus(parentRule
+        ? `Disabled by "${parentRule.pattern}" rule — edit or remove it here`
+        : 'Disabled by a regex/site rule — edit or remove it here');
+      return;
+    }
+    const entry = { pattern: host, enabled: false, speed: null };
+    if (idx !== -1) siteRules[idx] = entry;
+    else siteRules.unshift(entry);
+    renderSiteRules();
+    persistSiteRules(`🚫 Disabled OVC on ${host}`);
   });
 
   curSitePinBtn?.addEventListener('click', () => {
@@ -247,7 +324,10 @@
       ['keys', tabKeysBtn, secKeys]
     ].forEach(([id, btn, sec]) => {
       const on = id === name;
-      if (btn) btn.classList.toggle('active', on);
+      if (btn) {
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', String(on));
+      }
       if (sec) sec.classList.toggle('active', on);
     });
   };
@@ -323,14 +403,14 @@
   /* ==================== 4. PER-SITE RULES ENGINE (DOM SAFE) ==================== */
   const isValidPattern = raw => {
     const p = String(raw || '').trim();
-    if (!p) return false;
+    if (!p || p.length > 200) return false;
     if (!p.startsWith('/')) return true;
     const parts = p.split('/');
     if (parts.length < 3) return false;
     const hasFlags = /\/(?!.*(.).*\1)[gimsuy]*$/.test(p);
     const flags = hasFlags ? parts.pop() : '';
     const rx = parts.slice(1, hasFlags ? undefined : -1).join('/');
-    if (!rx) return false;
+    if (!rx || rx.length > 180) return false;
     try { new RegExp(rx, flags); return true; } catch { return false; }
   };
 
@@ -341,7 +421,7 @@
       const r = list[i];
       if (!r || typeof r.pattern !== 'string') continue;
       const pat = r.pattern.trim();
-      if (!pat) continue;
+      if (!pat || pat.length > 200 || !isValidPattern(pat)) continue;
       const enabled = r.enabled !== false;
       const sp = (enabled && Number.isFinite(Number(r.speed))) ? clamp(Math.round(Number(r.speed) * 100) / 100, 0.1, 16) : null;
       out.push({ pattern: pat, enabled, speed: sp });
@@ -497,7 +577,11 @@
   const renderCore = () => {
     ['selfCorrect', 'rememberSpeed', 'audioSupport', 'startHidden'].forEach(k => {
       const btn = document.getElementById('sw_' + k);
-      if (btn) btn.classList.toggle('on', Boolean(coreState[k]));
+      const on = Boolean(coreState[k]);
+      if (btn) {
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-checked', String(on));
+      }
     });
     renderSpeedScope();
     renderVolScope();
@@ -549,13 +633,14 @@
       const el = document.getElementById('cfg_' + k);
       if (!el) return;
       if (ARRAY_KEYS.includes(k)) {
-        const arr = el.value.split(',').map(s => parseFloat(s.trim())).filter(n => Number.isFinite(n) && n > 0);
-        newCfg[k] = arr.length > 0 ? arr : DEFAULT_CONFIG[k];
+        const arr = el.value.split(',').map(s => parseFloat(s.trim()));
+        newCfg[k] = sanitizeConfigArray(k, arr);
       } else {
         const parsed = parseFloat(el.value);
-        newCfg[k] = Number.isFinite(parsed) ? parsed : DEFAULT_CONFIG[k];
+        newCfg[k] = Number.isFinite(parsed) ? clampConfigVal(k, parsed) : DEFAULT_CONFIG[k];
       }
     });
+    renderConfig(newCfg);
     storageSet({ mvc_addon_config: newCfg }, () => {
       showStatus('✓ All Configs saved & applied live!');
     });
@@ -582,7 +667,11 @@
 
   /* ==================== 6. CHORD SHORTCUTS & EXCLUSIVE MODE ==================== */
   const renderExclusiveSw = () => {
-    if (swExclusive) swExclusive.classList.toggle('on', Boolean(exclusiveKeys));
+    const on = Boolean(exclusiveKeys);
+    if (swExclusive) {
+      swExclusive.classList.toggle('on', on);
+      swExclusive.setAttribute('aria-checked', String(on));
+    }
   };
 
   swExclusive?.addEventListener('click', () => {
@@ -625,19 +714,23 @@
     updateArrowToggleBtn();
   };
 
+  const CODE_TO_KEY = {
+    Comma: ',', Period: '.', Slash: '/', Equal: '=', Minus: '-',
+    BracketLeft: '[', BracketRight: ']', Backslash: '\\',
+    Semicolon: ';', Quote: "'", Backquote: '`'
+  };
+
   const formatRecordedChord = e => {
     const mods = [];
     if (e.ctrlKey) mods.push('Ctrl');
     if (e.altKey) mods.push('Alt');
     if (e.metaKey) mods.push('Meta');
+    if (e.shiftKey) mods.push('Shift');
     const code = e.code || '';
     let base = e.key === ' ' ? 'Space' : e.key;
-    if (e.shiftKey) {
-      const isLetterOrNamed = /^Key[A-Z]$/.test(code) || base.length > 1 || base === 'Space';
-      if (isLetterOrNamed || mods.length > 0) mods.push('Shift');
-    }
     if (/^Key([A-Z])$/.test(code)) base = code.slice(3).toLowerCase();
-    else if (/^Digit([0-9])$/.test(code) && (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey)) base = code.slice(5);
+    else if (/^Digit([0-9])$/.test(code) && mods.length > 0) base = code.slice(5);
+    else if (CODE_TO_KEY[code] && mods.length > 0) base = CODE_TO_KEY[code];
     else if (base.length === 1) base = base.toLowerCase();
     return mods.length ? `${mods.join('+')}+${base}` : base;
   };
@@ -646,9 +739,10 @@
     const el = document.getElementById('key_' + k);
     if (!el) return;
     el.addEventListener('keydown', e => {
+      if (e.key === 'Tab') return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') {
         el.blur();
         return;
       }
@@ -715,11 +809,11 @@
       Object.entries(all || {}).forEach(([k, v]) => {
         if (k.startsWith('mvc_') && k !== 'mvc_popup_cmd' && k !== 'mvc_active_site') clean[k] = v;
       });
-      const blob = new Blob([JSON.stringify({ app: 'open-video-controller', version: '30.2.4', settings: clean }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ app: 'open-video-controller', version: '30.2.5', settings: clean }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'open-video-controller-30.2.4-backup.json';
+      a.download = 'open-video-controller-30.2.5-backup.json';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -727,6 +821,11 @@
       showStatus('⬇️ Backup JSON exported!');
     });
   });
+
+  const VALID_THEMES = new Set(['dewdrop', 'hydro', 'prism', 'vision', 'obsidian', 'ceramic', 'cinema', 'aurora', 'classic', 'bubbles']);
+  const VALID_DOCK_SIZES = new Set(['compact', 'default', 'large']);
+  const VALID_SKIP_ICONS = new Set(['mono', 'tint']);
+  const FILTER_BOUNDS = { brightness: [0.3, 2], contrast: [0.3, 2], saturate: [0, 2.5], sepia: [0, 1], 'hue-rotate': [-180, 180] };
 
   const importFileEl = document.getElementById('importJsonFile');
   document.getElementById('importJsonBtn')?.addEventListener('click', () => importFileEl?.click());
@@ -765,23 +864,29 @@
         }
         if (typeof src.mvc_addon_custom_css === 'string') safe.mvc_addon_custom_css = src.mvc_addon_custom_css.slice(0, 32768);
         if (Array.isArray(src.mvc_addon_site_rules)) safe.mvc_addon_site_rules = sanitizeRules(src.mvc_addon_site_rules);
-        if (src.mvc_addon_style && typeof src.mvc_addon_style === 'object') {
-          safe.mvc_addon_style = Object.assign({}, DEFAULT_STYLE, src.mvc_addon_style);
+        if (src.mvc_addon_style && typeof src.mvc_addon_style === 'object' && !Array.isArray(src.mvc_addon_style)) {
+          const st = src.mvc_addon_style;
+          const themeRaw = typeof st.theme === 'string' && VALID_THEMES.has(st.theme) ? st.theme : DEFAULT_STYLE.theme;
+          safe.mvc_addon_style = {
+            theme: themeRaw === 'bubbles' ? 'dewdrop' : themeRaw,
+            dockSize: typeof st.dockSize === 'string' && VALID_DOCK_SIZES.has(st.dockSize) ? st.dockSize : DEFAULT_STYLE.dockSize,
+            skipIcons: typeof st.skipIcons === 'string' && VALID_SKIP_ICONS.has(st.skipIcons) ? st.skipIcons : DEFAULT_STYLE.skipIcons
+          };
         }
-        if (src.mvc_addon_config && typeof src.mvc_addon_config === 'object') {
+        if (src.mvc_addon_config && typeof src.mvc_addon_config === 'object' && !Array.isArray(src.mvc_addon_config)) {
           const c = {};
           Object.keys(DEFAULT_CONFIG).forEach(k => {
             if (ARRAY_KEYS.includes(k)) {
-              const arr = Array.isArray(src.mvc_addon_config[k]) ? src.mvc_addon_config[k].map(Number).filter(n => Number.isFinite(n) && n > 0) : [];
-              c[k] = arr.length ? arr : DEFAULT_CONFIG[k];
+              const arr = Array.isArray(src.mvc_addon_config[k]) ? src.mvc_addon_config[k].map(Number) : [];
+              c[k] = sanitizeConfigArray(k, arr);
             } else {
               const n = Number(src.mvc_addon_config[k]);
-              c[k] = Number.isFinite(n) ? n : DEFAULT_CONFIG[k];
+              c[k] = Number.isFinite(n) ? clampConfigVal(k, n) : DEFAULT_CONFIG[k];
             }
           });
           safe.mvc_addon_config = c;
         }
-        if (src.mvc_addon_keys && typeof src.mvc_addon_keys === 'object') {
+        if (src.mvc_addon_keys && typeof src.mvc_addon_keys === 'object' && !Array.isArray(src.mvc_addon_keys)) {
           const ks = Object.assign({}, DEFAULT_KEYS);
           Object.keys(DEFAULT_KEYS).forEach(k => {
             if (typeof src.mvc_addon_keys[k] === 'string' && src.mvc_addon_keys[k].trim()) {
@@ -789,6 +894,34 @@
             }
           });
           safe.mvc_addon_keys = ks;
+        }
+        if (src.mvc_volume !== undefined) {
+          const v = Number(parseJsonSafe(src.mvc_volume, NaN));
+          if (Number.isFinite(v) && v >= 1) safe.mvc_volume = JSON.stringify(Math.min(100, Math.max(1, Math.round(v))));
+        }
+        if (src.mvc_transform !== undefined) {
+          const rawT = parseJsonSafe(src.mvc_transform, null);
+          if (rawT && typeof rawT === 'object' && !Array.isArray(rawT)) {
+            const ratio = ['fit', 'fill', 'stretch'].includes(rawT.ratio) ? rawT.ratio : 'fit';
+            const zoom = Number.isFinite(Number(rawT.zoom)) ? clamp(Math.round(Number(rawT.zoom) * 100) / 100, 0.5, 3) : 1;
+            const rot = Number(rawT.rotation);
+            const rotation = [0, 90, 180, 270].includes(rot) ? rot : 0;
+            const flipX = Boolean(rawT.flipX);
+            safe.mvc_transform = JSON.stringify({ ratio, zoom, rotation, flipX });
+          }
+        }
+        if (src.mvc_filters !== undefined) {
+          const rawF = parseJsonSafe(src.mvc_filters, null);
+          if (rawF && typeof rawF === 'object' && !Array.isArray(rawF)) {
+            const cleanF = {};
+            Object.entries(FILTER_BOUNDS).forEach(([fk, [lo, hi]]) => {
+              if (Object.prototype.hasOwnProperty.call(rawF, fk)) {
+                const n = Number(rawF[fk]);
+                if (Number.isFinite(n)) cleanF[fk] = clamp(n, lo, hi);
+              }
+            });
+            safe.mvc_filters = JSON.stringify(cleanF);
+          }
         }
         ['mvc_selfCorrect', 'mvc_rememberSpeed', 'mvc_audioSupport', 'mvc_startHidden', 'mvc_keepInScreen', 'mvc_keyboardShortcuts', 'mvc_defaultSpeed', 'mvc_preferredSpeed', 'mvc_skipSeconds', 'mvc_last_rate', 'mvc_autoplayMode'].forEach(rk => {
           if (src[rk] !== undefined) safe[rk] = typeof src[rk] === 'string' ? src[rk] : JSON.stringify(src[rk]);

@@ -1,22 +1,22 @@
-# 💎 Open Video Controller (Crystal Pro) — v30.2.4
+# 💎 Open Video Controller (Crystal Pro) — v30.2.5
 
 **Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC** — available both as a standalone **Firefox MV3 Add-on** (Desktop & Android) and a zero-dependency **Userscript** (`@grant none`).
 
 - 🦊 **Firefox Add-ons (AMO):** https://addons.mozilla.org/firefox/addon/open_video_controller/
 - 📜 **GreasyFork Userscript (#547797):** https://greasyfork.org/en/scripts/547797/
-- 📄 **License:** GPL-3.0 *(pure speed arbitration modules ported from `igrigorik/videospeed` v0.11.2 under MIT — see [VSC_UPSTREAM_SYNC_MAP.md](VSC_UPSTREAM_SYNC_MAP.md))*
+- 📄 **License:** GPL-3.0 *(pure speed arbitration modules ported from `igrigorik/videospeed` v0.12.0 under MIT — see [LICENSE](LICENSE) and [VSC_UPSTREAM_SYNC_MAP.md](VSC_UPSTREAM_SYNC_MAP.md))*
 
 ---
 
 ## ✨ Key Highlights
 
-- **🧠 Smart Speed Arbitration (TLA+-Verified VSC v0.11.2 Engine):** Stops sites, ads, and seek events from silently resetting your playback speed, while cleanly adopting manual native player speed changes and preserving YouTube's native `2×` press-and-hold without fighting.
+- **🧠 Smart Speed Arbitration (TLA+-Verified VSC v0.12.0 Engine):** Stops sites, ads, and seek events from silently resetting your playback speed (`silentWrite` stops async veto loops; `onUserSeek` prevents false surrender during fast skipping), cleanly adopts manual native player speed changes, and preserves YouTube's native `2×` press-and-hold without fighting.
 - **⚡ 120Hz GPU-Isolated Glide Speed Slider (`0.10× – 16.00×`):** Instant live audio feedback while sliding, magnetic snap points, zero pill repaint or layout shift mid-slide, and passive touch handling on Android Firefox/Chrome.
-- **🧊 Crystal Dewdrop Pro UI + 9 Add-on Themes & 1-Tap Site Bar:** Rimless liquid-glass floating pill with auto-fade, Fullscreen / Shadow DOM / `<dialog>` / Dark Reader precision, plus a compact **2-column theme grid**, **1-Tap Current Site Bar** (`Disable` / `Pin Speed` with zero extra permissions), **3 dock sizes**, **Per-Site Rules**, **Per-Site Speed & Optional Per-Site Volume Memory**, **Custom CSS**, **Custom Modifier Shortcuts**, **Live Speed Deck**, and **JSON Backup/Restore** in the Firefox Add-on.
+- **🧊 Crystal Dewdrop Pro UI + Instant Android Settings + 9 Add-on Themes & 1-Tap Site Bar:** Rimless liquid-glass floating pill with auto-fade, single-pass idle-prewarmed Bento Settings menu (instant open on Firefox Android), Fullscreen / Shadow DOM / `<dialog>` / `srcdoc` iframe / Dark Reader precision, plus a compact **2-column theme grid**, **1-Tap Current Site Bar** (`Disable` / `Rule Off` / `Pin Speed` with zero extra permissions), **3 dock sizes**, **Per-Site Rules**, **Per-Site Speed & Optional Per-Site Volume Memory**, **Custom CSS**, **Custom Modifier Shortcuts**, **Live Speed Deck**, and full **JSON Backup/Restore** (including Volume, Transform & Color Filters) in the Firefox Add-on.
 - **📱 Physics Reels & Shorts Engine:** Tracks YouTube Shorts, Facebook Reels, Instagram, X/Twitter, and Reddit feeds smoothly without blocking native vertical swipes.
-- **🎧 0ms Zero-Spike Headphone Safety + Raw 300% Booster + Audio Profiles & Mono:** Instant volume guard prevents sudden 100% volume blasts on video switches; raw un-limited **300% WebAudio Booster** (no squashing limiter), session-only **Audio Profiles** (`Voice Clarity`, `Night Mode` dynamic compressor + makeup gain, `Bass Boost`), **Stereo → Mono** downmix, and full **HTML5 `<audio>`** player support.
-- **📸 1-Tap Screenshot, Frame-by-Frame Step, Smart Rotate, A–B Loop & Sleep Timer (`End`):** 1-tap PNG video screenshot (`Shift+S`) preserving rotation/mirror/color filters, `−1f / +1f` frame stepping (`,` / `.`), `50%–300%` Zoom, `90°/270°` Auto-Fit Rotate, Mirror Flip, 1-tap Color Grades + fine filters, Time Markers (`;` / `'`), precision rAF A–B Loop with instant jump, Live ETA, PiP, and a Sleep Timer with live countdown & **End of Video** mode.
-- **🛡️ 100% Clean, Private & Zero-Monkey-Patch:** `@grant none`, `permissions: ["storage"]` only, zero `innerHTML`/`eval`/`console.*`, and zero prototype or `attachShadow` overrides.
+- **🎧 0ms Zero-Spike Headphone Safety + Raw 300% Booster + Audio Profiles & Mono:** Instant volume guard prevents sudden 100% volume blasts on video switches (while respecting site mute and keyboard volume); raw un-limited **300% WebAudio Booster** (no squashing limiter), session-only **Audio Profiles** (`Voice Clarity`, `Night Mode` dynamic compressor, `Bass Boost`), **Stereo → Mono** downmix, CORS & `302` redirect-taint safety, clean bypass on site disable, and full **HTML5 `<audio>`** player support.
+- **📸 1-Tap Screenshot, Frame-by-Frame Step, Smart Rotate, A–B Loop & Sleep Timer (`End`):** 1-tap PNG video screenshot (`Shift+S`) preserving rotation/mirror/color filters *(note: DRM streams and certain hardware-locked Android Gecko MSE/SABR streams block frame readback at the browser level)*, `−1f / +1f` frame stepping (`,` / `.`), `50%–300%` Zoom, `90°/270°` Auto-Fit Rotate, Mirror Flip, 1-tap Color Grades + fine filters, Time Markers (`;` / `'`), precision rAF A–B Loop with instant jump, Live ETA, PiP, and a Sleep Timer with live countdown & **End of Video** mode (works on looping Shorts/Reels too).
+- **🛡️ 100% Clean, Private & Zero-Monkey-Patch:** `@grant none`, `permissions: ["storage"]` only, zero `innerHTML`/`eval`/`console.*`, zero prototype/`attachShadow`/`history.pushState` monkey-patching, and hardened Symbol-guarded boot & WebExtension bridge.
 
 ---
 
@@ -30,13 +30,13 @@ Floating pill layout: `[ ⏪ Rewind | ▶️ Play/Pause | 1.00× Speed | ⏩ For
 | **▶️ Play / Pause** | Play / Pause / Replay | **Hold:** Reset pill to default video corner |
 | **⚡ Speed** | 3-row Preset + Custom Speed menu | **Slide Up/Down:** Live `0.10×–16.00×` Glide · **Wheel:** `±0.05×` (`Shift`: `±0.10×`) · **Hold:** Toggle `1.00× ↔ Fast` |
 | **⏩ Forward** | Forward by Skip Step (`10s`) | **Hold:** Quick-Skip menu (`+5s` to `+60s`) |
-| **⚙️ Settings** | 3-Tab Bento Settings + 1-Tap Camera + Live ETA | **Hold & Release:** Temporary `2.0×` Speed Boost |
+| **⚙️ Settings** | 3-Tab Bento Settings (`Shift+O`) + 1-Tap Camera + Live ETA | **Hold & Release:** Temporary `2.0×` Speed Boost |
 
-**Default PC Keyboard Shortcuts** *(auto-paused inside inputs & IME composition; customizable in the Firefox Add-on)*:
+**Default PC Keyboard Shortcuts** *(auto-paused inside inputs, nested Shadow DOM inputs & IME composition; customizable in the Firefox Add-on)*:
 - `[` / `S` and `]` / `D`: Decrease / Increase speed by `0.10×`
 - `\` / `R`: Toggle `1.00×` ↔ last custom speed · `G`: Toggle Fast speed (`1.80×` ↔ `1.00×`)
 - `Z` / `X` *(or `←` / `→` outside YouTube)*: Rewind / Forward
-- `,` / `.` *(outside YouTube)*: Frame Step `−1f` / `+1f` · `Shift+S`: 1-Tap PNG Screenshot
+- `,` / `.` *(outside YouTube)*: Frame Step `−1f` / `+1f` · `Shift+S`: 1-Tap PNG Screenshot · `Shift+O`: Open / Close Settings Menu
 - `;` / `'`: Set Time Marker / Jump to Marker & Return
 - `Space` *(outside YouTube)*: Play / Pause · `P`: PiP · `H` / `V`: Hide / Show pill · `Esc`: Close menu
 
@@ -47,9 +47,9 @@ Floating pill layout: `[ ⏪ Rewind | ▶️ Play/Pause | 1.00× Speed | ⏩ For
 ```text
 open-video-controller/
 ├── README.md
-├── LICENSE                                  # GPL-3.0
+├── LICENSE                                  # GPL-3.0 + MIT Third-Party Notice (VSC)
 ├── PROJECT_INSTRUCTIONS.md                  # Architecture map, invariants & handover guide
-├── VSC_UPSTREAM_SYNC_MAP.md                 # Upstream VSC v0.11.2 parity map
+├── VSC_UPSTREAM_SYNC_MAP.md                 # Upstream VSC v0.12.0 parity map
 ├── userscript/
 │   └── open-video-controller.user.js        # GreasyFork userscript (single source of truth)
 ├── extension/                               # Firefox MV3 Add-on source
@@ -83,7 +83,7 @@ This copies `userscript/open-video-controller.user.js` → `extension/content.js
 Pull Requests and bug reports are very welcome! Before opening a PR, please check [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md) and keep these core rules intact:
 
 1. **Single Source of Truth:** Edit `userscript/open-video-controller.user.js` (never diverge `extension/content.js`) and run `./scripts/build-addon.sh` so both stay byte-identical.
-2. **AMO & Security Safety:** Zero `innerHTML`, `outerHTML`, `eval`, `new Function`, `console.*`, or prototype/`attachShadow` monkey-patching; keep `permissions: ["storage"]` only.
+2. **AMO & Security Safety:** Zero `innerHTML`, `outerHTML`, `eval`, `new Function`, `console.*`, or prototype/`attachShadow`/`history.pushState` monkey-patching; keep `permissions: ["storage"]` only.
 3. **120Hz Mobile Performance:** Never add `backdrop-filter` to `.mvc-panel` or `.mvc-speed-toast`, and keep the speed HUD isolated for zero layout reflow during sliding.
 4. **Upstream VSC Parity:** If touching `SpeedArbiter`, `IntentClassifier`, or `SpeedArbitration`, update [VSC_UPSTREAM_SYNC_MAP.md](VSC_UPSTREAM_SYNC_MAP.md) accordingly.
 
