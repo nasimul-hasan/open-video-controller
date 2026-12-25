@@ -1,10 +1,36 @@
 # 💎 Open Video Controller (Crystal Pro) — v30.2.5
 
+[![GitHub Release](https://img.shields.io/github/v/release/nasimul-hasan/open-video-controller?label=Release&color=38bdf8&style=flat-square)](https://github.com/nasimul-hasan/open-video-controller/releases)
+[![Firefox AMO Users](https://img.shields.io/amo/users/open_video_controller?label=Firefox%20AMO%20Users&logo=firefox-browser&logoColor=white&color=ff7139&style=flat-square)](https://addons.mozilla.org/firefox/addon/open_video_controller/)
+[![Firefox AMO Rating](https://img.shields.io/amo/rating/open_video_controller?label=AMO%20Rating&color=30d158&style=flat-square)](https://addons.mozilla.org/firefox/addon/open_video_controller/reviews/)
+[![GreasyFork Installs](https://img.shields.io/greasyfork/dt/547797?label=GreasyFork%20Installs&color=670000&style=flat-square)](https://greasyfork.org/en/scripts/547797/)
+[![License: GPL-3.0](https://img.shields.io/github/license/nasimul-hasan/open-video-controller?color=0284c7&style=flat-square)](LICENSE)
+[![Permissions: storage only](https://img.shields.io/badge/Permissions-storage%20only-30d158?style=flat-square)](extension/manifest.json)
+
 **Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC** — available both as a standalone **Firefox MV3 Add-on** (Desktop & Android) and a zero-dependency **Userscript** (`@grant none`).
 
 - 🦊 **Firefox Add-ons (AMO):** https://addons.mozilla.org/firefox/addon/open_video_controller/
 - 📜 **GreasyFork Userscript (#547797):** https://greasyfork.org/en/scripts/547797/
 - 📄 **License:** GPL-3.0 *(pure speed arbitration modules ported from `igrigorik/videospeed` v0.12.0 under MIT — see [LICENSE](LICENSE) and [VSC_UPSTREAM_SYNC_MAP.md](VSC_UPSTREAM_SYNC_MAP.md))*
+
+---
+
+## 📸 Preview
+
+<table>
+  <tr>
+    <td width="66%" valign="top" align="center">
+      <img src="docs/screenshots/crystal-pro-ui.png" alt="Crystal Dewdrop Pro Floating Pill and 3-Tab Bento Settings Menu" width="100%" />
+      <br />
+      <sub><strong>Crystal Dewdrop Pro UI</strong> — Floating Liquid Glass pill + 3-Tab Bento Settings (A–B Loop, Time Markers, 300% Booster, Audio Profiles &amp; Live ETA)</sub>
+    </td>
+    <td width="34%" valign="top" align="center">
+      <img src="docs/screenshots/addon-popup.png" alt="Firefox Add-on Popup with 1-Tap Site Bar, Live Speed Deck and 9 Themes" width="100%" />
+      <br />
+      <sub><strong>Firefox Add-on Popup</strong> — 1-Tap Site Bar, Live Speed Deck, 9 Liquid Glass Themes &amp; Dock Finish</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -61,7 +87,8 @@ open-video-controller/
 │   ├── popup.js
 │   └── icon.svg
 ├── docs/
-│   └── greasyfork-description.html          # GreasyFork HTML description (#547797)
+│   ├── greasyfork-description.html          # GreasyFork HTML description (#547797)
+│   └── screenshots/                         # Real v30.2.5 UI & Add-on Popup screenshots
 └── scripts/
     └── build-addon.sh                       # Syncs content.js, runs static audit & builds release zip
 ```
