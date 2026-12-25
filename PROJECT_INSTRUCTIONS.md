@@ -1,10 +1,10 @@
-# Open Video Controller (Crystal Pro) — Project Instructions, Map & Handover (`v30.1.10`)
+# Open Video Controller (Crystal Pro) — Project Instructions, Map & Handover (`v30.2.5`)
 
 ## 1. Project Identity
 - **Project Name:** Open Video Controller (Crystal Pro): Speed, 300% Booster, Zoom [Mobile & PC]
 - **Author:** Nasimul Hasan Maruf (`nh.nasimul@gmail.com`)
-- **License:** GPL-3.0 (VSC pure arbitration modules ported under MIT — see `VSC_UPSTREAM_SYNC_MAP.md`)
-- **Current Stable Baseline:** **`v30.1.10`** (100% verified: 98/98 automated Playwright tests across Chromium & Firefox + real-device Android 10 / Firefox 163 verification)
+- **License:** GPL-3.0 (VSC pure arbitration modules ported under MIT — see `LICENSE` & `VSC_UPSTREAM_SYNC_MAP.md`)
+- **Current Stable Baseline:** **`v30.2.5`** (Full Deep Audit hardening + VSC `v0.12.0` sync + Firefox Android instant Settings menu — verified across Node.js 10k differential test + Chromium & Firefox Playwright suites)
 - **GreasyFork Listing:** https://greasyfork.org/en/scripts/547797/
 - **Firefox Add-on (AMO):** https://addons.mozilla.org/firefox/addon/open_video_controller/
 - **Firefox Extension ID:** `{199632b5-8dd2-4205-899d-0b1f5ad03239}` (`strict_min_version: 128.0` for Desktop & Android, `permissions: ["storage"]` only, `data_collection_permissions.required: ["none"]`)
@@ -14,13 +14,12 @@
 
 ## 2. Communication & Workflow Rules
 - **Language:** Always explain everything to the author in **simple, friendly Bengali** (the author is not a coder — avoid heavy technical jargon).
-- **Safe Versioning:** Never overwrite stable backups without bumping the version cleanly (`30.1.10` → `30.1.11` / `30.2.0`).
+- **Safe Versioning:** Never overwrite stable backups without bumping the version cleanly (`30.2.5` → `30.2.6` / `30.3.0`).
 - **Verification Before Release:** Before calling any release ready, always run:
-  1. `node --check` on all JS files (userscript + all add-on scripts + debug scripts)
-  2. Forbidden-API static audit (`innerHTML`, `outerHTML`, `eval(`, `new Function`, `console.`, `window.VSC`, `eyeOff`, `👁`)
-  3. 3-way SHA-256 parity check (`userscript === ext/content.js === Huge-x.zip/content.js`)
-  4. Automated Chromium + Firefox Playwright suites (core suite, v30 suite, touch-glide & GPU isolation check)
-- **GitHub Publishing:** When the author asks to upload/push to GitHub, sync `content.js` with the userscript, organize cleanly using the repo layout in §7, commit clearly, and push via the connected GitHub plugin.
+  1. `./scripts/build-addon.sh` (`node --check` on all JS files, forbidden-API static audit, `manifest.json` check, 3-way SHA-256 parity check `userscript === extension/content.js === dist/zip/content.js`)
+  2. Node.js differential test vs upstream VSC `v0.12.0` + pure-logic unit tests
+  3. Automated Chromium + Firefox Playwright suites (security, features, popup UI, 120Hz glide slider `0px` shift, GPU isolation)
+- **GitHub Publishing:** **NEVER push to GitHub without explicit user permission.** When asked, commit cleanly and push via the connected GitHub plugin.
 
 ---
 
@@ -29,7 +28,7 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 
 | Task Type in OVC | Skill(s) to Load | What to SKIP (Saves Tokens!) |
 |---|---|---|
-| **Any OVC task (first orientation)** | `ovc-crystal-pro` *(saved project skill — optional if you already read this file)* | Do not re-read full 5,519-line `content.js`; jump straight to line ranges in §4. |
+| **Any OVC task (first orientation)** | `ovc-crystal-pro` *(saved project skill — optional if you already read this file)* | Do not re-read full 6,563-line `content.js`; jump straight to line ranges in §4. |
 | **Bug fix, slider lag/jank, Reels/Shorts, VSC arbitration, audio boost, site fix** | `systematic-debugging` *(only if root cause is unclear)* + `verification-before-completion` *(before final claim)* | **Skip ALL UI/design/typography/color/React skills.** |
 | **Theme colors, Ceramic light mode, contrast tweaks** | `better-colors` ONLY | Skip `visual-design-foundations` & `frontend-design` (redundant overlap). |
 | **Pill / menu / popup layout, spacing, or border/shadow polish** | `better-ui` **OR** `better-layout` (pick ONE) | Skip `responsive-design` (unless popup breakpoints change) and skip `web-app-development`. |
@@ -43,85 +42,82 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 
 ---
 
-## 4. Complete Project & Codebase Architecture Map (`v30.1.10`)
+## 4. Complete Project & Codebase Architecture Map (`v30.2.5`)
 
-### A. Pinned Project Resources (5 Core Files)
-1. `Open_Video_Controller_(Crystal_Pro)-_Speed__300__Booster__Zoom__Mobile_&_PC_-30.1.10.user.js` — Single-file Production Userscript (5,519 lines, byte-identical to `content.js`).
-2. `Huge-30.1.10.zip` — Production Firefox MV3 Add-on bundle containing:
-   - `manifest.json` (MV3, `v30.1.10`, `permissions: ["storage"]`, Gecko ID `{199632b5-8dd2-4205-899d-0b1f5ad03239}`, loads `content.js` → `addon-tail.js` → `addon-themes.js` at `document_start`, `all_frames: true`)
-   - `content.js` (5,519 lines — **100% byte-identical** to the Userscript)
-   - `addon-tail.js` (855 lines — MV3 `storage.local` cross-tab sync, per-site rules compiler, global power toggle, per-site vs global speed scope `mvc_site_speeds` LRU-200, custom modifier chords, exclusive shortcuts mode, popup live-deck command bridge, boost-safe volume sync)
-   - `addon-themes.js` (309 lines — 9 themes: `dewdrop` default, `hydro`, `prism`, `vision`, `obsidian`, `ceramic`, `cinema`, `aurora`, `classic`; 3 dock sizes: `compact`/`default`/`large`; skip icon modes: `mono`/`tint`; domain-scoped Custom CSS injector)
-   - `popup.html` (904 lines) & `popup.js` (737 lines) — Add-on toolbar popup with Live Speed Deck + 4 tabs (`Style`, `Sites`, `Config`, `Keys`) + JSON Export/Import backup
-   - `icon.svg` (70 lines) — Vector app icon
+### A. Core Project Files
+1. `userscript/open-video-controller.user.js` — Single-file Production Userscript (**6,563 lines**, byte-identical to `extension/content.js`).
+2. `dist/open-video-controller-30.2.5.zip` (built from `extension/`):
+   - `manifest.json` (MV3, `v30.2.5`, `permissions: ["storage"]`, Gecko ID `{199632b5-8dd2-4205-899d-0b1f5ad03239}`, loads `content.js` → `addon-tail.js` → `addon-themes.js` at `document_start`, `all_frames: true`)
+   - `content.js` (**6,563 lines** — **100% byte-identical** to the Userscript)
+   - `addon-tail.js` (**1,082 lines** — MV3 `storage.local` cross-tab sync with `pendingSync` slide-safe retry, hostname-only per-site rules compiler + SPA refresh, global power toggle, `mvc_site_speeds` & `mvc_site_volumes` LRU-200, custom modifier chords incl. `Shift+O` & `Shift+symbol`, exclusive shortcuts mode, deferred greeting toast for Android speed, popup live-deck bridge, boost-safe volume sync)
+   - `addon-themes.js` (**330 lines** — 9 themes: `dewdrop` default, `hydro`, `prism`, `vision`, `obsidian`, `ceramic`, `cinema`, `aurora`, `classic`; 3 dock sizes; skip icon modes; balanced brace-depth domain-scoped Custom CSS injector)
+   - `popup.html` (**989 lines**) & `popup.js` (**990 lines**) — Add-on toolbar popup with 1-Tap Current Site Bar (`Disable` / `Rule Off` / `Pin`), Live Speed Deck, 4 ARIA tabs (`Style`, `Sites`, `Config`, `Keys`), clamped numeric/array configs, `Shift+symbol` chord recorder, and full JSON Backup/Restore (incl. Volume, Transform & Filters)
+   - `icon.svg` (**69 lines**) — Vector app icon
 3. `PROJECT_INSTRUCTIONS.md` — This handover guide, architecture map, invariants & skill router.
-4. `VSC_UPSTREAM_SYNC_MAP.md` — Exact line-by-line mapping between upstream `igrigorik/videospeed` (`v0.11.2`) and OVC (`v30.1.10`).
-5. `greasyfork_description_547797.html` — Ready-to-paste GreasyFork HTML description for script `#547797`.
-*(Optional diagnostic pair for mobile profiling: `Huge-30.1.10-DEBUG.zip` + `...-30.1.10-debug.user.js`, adding `addon-debug.js` with RFP-safe vSync profiler & on-screen HUD.)*
+4. `VSC_UPSTREAM_SYNC_MAP.md` — Exact line-by-line mapping between upstream `igrigorik/videospeed` (`v0.12.0`) and OVC (`v30.2.5`).
+5. `docs/greasyfork-description.html` — Ready-to-paste GreasyFork HTML description for script `#547797`.
 
-### B. Internal Code Map of `content.js` / Userscript (Jump Straight to Lines!)
+### B. Internal Code Map of `content.js` / Userscript (`v30.2.5` — Jump Straight to Lines!)
 | Line Range | Section / Class | Responsibility |
 |---|---|---|
-| **L1–90** | Header, `C`, `SITES`, `ICONS` | Userscript metadata, physics/UI constants (`C`), site parent selectors, SVG path icons |
-| **L97–232** | `SpeedArbiter` | TLA+-verified pure state machine (`NO_OPINION` / `HOLDING` / `REARMABLE` / `SUPPRESSED`) |
-| **L233–492** | `IntentClassifier` | Classifies external `ratechange` as `USER_INTENT`, `AUTONOMOUS`, `AMBIGUOUS`, or `TEMPORARY_OVERRIDE` |
-| **L493–776** | `SpeedArbitration` | Echo queue (`ECHO_TOLERANCE=0.011`), reactive echo loop-breaker, fight timer (`3000ms`), temp-override release |
-| **L778–1164** | `MobileVideoController` core & Volume Guard | Constructor, Shadow DOM helpers, 0ms `_guardVideoVolume`, `_shouldIgnoreMedia` (YT/FB/Netflix/Prime) |
-| **L1165–1560** | Boot, Hooks & Media Wakeup | `attachEarlyHooks` (`document_start`), SPA nav hooks, Shadow/iframe scan, `applySiteRule`, background-tab `_attachWakeHooks` (`_pendingVisEval`), `_purgeDeadOrphans`, `init`, `wakeUpUI` |
-| **L1561–1682** | Reels Physics & Overlay Root | `startPostSwipeGlideTracker`, viewport settling, `getOverlayRoot` / `syncOverlayRoot` |
-| **L1683–1998** | Rate Control, Markers & Visibility | `_handleCaptureRateChange`, `setVideoRate`, `toggleCrossSpeed`, `seekToTime` (incl. Netflix API), Time Markers (`;`/`'`), `_isPillHidden`/`togglePillVisibility` |
-| **L1999–2265** | Persistence & Main UI Shell | `loadSettings`, `saveSetting`, `createMainUI` (persistent Text nodes `_speedBtnTxt` & `_speedToastTxt` inside `<span class="mvc-speed-val">`), `resetAll` |
-| **L2266–2394** | Screen-Off Sleep Timer | `setSleepTimer`, 5s smooth audio fade-out (`_tickSleepFade`, `_startSleepFade`, `_finishSleepTimer`) |
-| **L2395–3065** | Menus & Telemetry | `ensureSkipMenu`, `ensureSpeedMenu`, `getTelemetry` (Live ETA), `ensureSettingsMenu` (3-tab Bento), `syncSettingsUI`, `togglePiP` |
-| **L3066–3420** | Global Input & Shortcuts | `bindDockBtn`, `attachEventListeners`, `handleKeyDown` (with `retractHandledKey` & IME protection) |
-| **L3421–3661** | **120Hz Glide Speed Slider** | `_getSpeedToastPos`, `attachSpeedButtonListeners` (pre-measured `offsetWidth`, static pill during slide), `_commitLiveSlideRate`, `updateSpeedSlider` (0ms start, 110ms/0.025× live macrotask writes + 110ms pause settle, cached JS state) |
-| **L3662–4214** | Positioning & Panel Drag | `getPreferredContainer` (YT embed, Dailymotion, Prime, Frame.io), `calculateDefaultLocalCoords`, `attachPanelDragListeners` (Android passive `touchmove`, iOS `preventDefault`) |
-| **L4215–4877** | Active Video Selection & Observers | `hitTestPoint`, `evaluateActive`, `setActiveVideo`, `handleEvent`, `setupObservers`, `handleIntersection`, `handleMutation`, `onScrollChange` |
-| **L4878–5073** | Show/Hide, Menus, Fullscreen, Transform/Filters | `showUI`/`hideUI`, `toggleMenu`/`placeMenu` (`mvc-opened-above`), `onFullScreenChange`, `applyVideoTransform` (Zoom/Rotate/Mirror/Ratio), `applyVideoFilters` |
-| **L5074–5271** | 300% DRC Audio Booster & Voice Clarity | `_syncLateAudioFx`, `_isCorsBlocked`, `setupAudioBooster` (WebAudio DRC), `applyVoiceClarity`, `updateVolume`, `toggleMute` |
-| **L5272–5519** | Toasts, Styles & Boot IIFE | `showToast`, `showSpeedToast`, `injectStyles`, `_getStyles` (Light-DOM `(0,3,1)`, GPU-isolated `.mvc-speed-val`, zero `backdrop-filter` on pill/toast), MV3 `__mvcCtrl` bridge |
+| **L1–107** | Header, `C`, `SITES`, `ICONS`, MIT Notice | Userscript metadata (`@version 30.2.5`, `@match file:///*`, fixed SVG icon stops), constants (`C`), site selectors, SVG icons, VSC MIT notice |
+| **L109–248** | `SpeedArbiter` | TLA+-verified pure state machine (VSC `v0.12.0`: `silentWrite`, `isValidSpeed`, `INIT_NOISE` preserves `temporaryOverride`) |
+| **L250–577** | `IntentClassifier` | Classifies external `ratechange` (`USER_INTENT`, `AUTONOMOUS`, `AMBIGUOUS`, `TEMPORARY_OVERRIDE`), `retractHandledKey` prev-timestamp restore, stuck mouse pointer release, `-25ms` RFP clock jitter tolerance |
+| **L579–882** | `SpeedArbitration` | `WeakMap` `echoTransactions` + `clearEchoTransaction`, reactive loop-breaker, `onUserSeek` (VSC `v0.12.0`), `isSurrendered` (covers `REARMABLE` + `SUPPRESSED`), `strongUserIntent` beats `releasePending`, uniform `[0.1, 16]` bounds |
+| **L884–1304** | `MobileVideoController` Core & Volume Guard | Constructor, `_getElementViewportRect` / `getVRect`, composed Shadow DOM `_isEditableFocused`, 0ms `_guardVideoVolume` / `_removeVolumeGuard`, `_hostMatches`, `_shouldIgnoreMedia` (`MediaStream`, YT/FB/Netflix/Prime) |
+| **L1305–1773** | Boot, Hooks & Media Wakeup | `attachEarlyHooks` (`document_start`, root-node guard, loop sleep wrap, `_siteDisabled` AudioContext resume), zero-monkey-patch `_attachNavHooks`, Shadow/iframe scan, `_restoreContainerPosition`, `applySiteRule`, `_attachWakeHooks`, `_purgeDeadOrphans`, `init`, `wakeUpUI` (lazy `_initMediaUrlObserver`) |
+| **L1775–1895** | Reels Physics & Overlay Root | `isVideoInViewport` (iframe-safe), `startPostSwipeGlideTracker`, viewport settling, `getOverlayRoot` / `syncOverlayRoot` |
+| **L1897–2220** | Rate Control, Markers & Visibility | `_isYouTubeHost`, `_handleCaptureRateChange` (root-node guard), `setVideoRate`, `toggleCrossSpeed`, `seekToTime` (Netflix API + `onUserSeek`), Time Markers (`;`/`'`), `_isPillHidden`/`togglePillVisibility` |
+| **L2221–2513** | Persistence, Main UI & A–B Loop | `loadSettings`, `saveSetting`, `createMainUI` (`role="status"` toast, persistent `_speedBtnTxt` & `_speedToastTxt`), `resetAll` (cancels sleep + removes volume guard), precision rAF A–B Loop |
+| **L2514–2678** | Screen-Off Sleep Timer | `setSleepTimer` (presets, custom, `end` incl. looping videos), `_finishSleepEndOfVideo`, multi-video `_sleepRestores` 5s fade & pause-all, `_siteDisabled` guards |
+| **L2679–3960** | Menus, Telemetry, Frame Step & Screenshot | `ensureSkipMenu`, `ensureSpeedMenu`, `getTelemetry` (Live ETA), `ensureSettingsMenu` (3-tab ARIA Bento), `syncSettingsUI`, `togglePiP`, `stepFrame`, `takeScreenshot` (WebGL/2D/DRM-safe PNG) |
+| **L3961–4318** | Global Input & Shortcuts | `bindDockBtn`, `attachEventListeners` (own-UI input guard, stuck mouse pointer release, body-focus Arrow volume), `handleKeyDown` (`Shift+S`, `Shift+O`, `retractHandledKey`, IME & nested Shadow input protection) |
+| **L4319–4567** | **120Hz Glide Speed Slider** | `_getSpeedToastPos`, `attachSpeedButtonListeners` (pre-measured `offsetWidth`, static pill), `_commitLiveSlideRate` (L4494–4506, `{ suppressPropagation: true }` L4503), `updateSpeedSlider` (0ms start, 110ms/0.025× macrotask writes + 110ms settle) |
+| **L4568–5141** | Positioning & Panel Drag | `getPreferredContainer` (exact domain checks), `getUntransformedVideoBox` (`effZoom` 90°/270° auto-fit fix), `calculateDefaultLocalCoords`, `attachPanelDragListeners` (Android passive `touchmove`, iOS `preventDefault`) |
+| **L5142–5815** | Active Video Selection & Observers | `hitTestPoint`, `evaluateActive` (iframe-safe), `setActiveVideo` (idle Settings menu pre-warm), `attachUIToVideo` (container position save/restore), `handleEvent`, `handleTimeUpdate`, `setupObservers`, `_pruneDisconnectedMedia`, `handleMutation` (SPA href check + shadow-host prune) |
+| **L5816–6046** | Show/Hide, Menus, Fullscreen & Transform/Filters | `showUI`/`hideUI`, single-pass `toggleMenu`/`placeMenu` (zero multi-rebuild on Firefox Android), `handlePlayPauseClick` (`isSurrendered`), `onFullScreenChange`, `applyVideoTransform` (`90°/270°` Auto-Fit), `applyVideoFilters` |
+| **L6047–6315** | Raw 300% Booster, Profiles & Mono | `_syncLateAudioFx`, `_isCorsBlocked` (incl. `302` redirect taint check), `_syncAudioRouting` (clean FX bypass), `setupAudioBooster`, `setAudioProfile` (`voice`/`night`/`bass`), `toggleMonoAudio`, `updateVolume`, `toggleMute` |
+| **L6316–6563** | Toasts, Styles & Boot IIFE | `showToast`, `showSpeedToast`, `showAndMeasure`, `injectStyles`, `_getStyles` (`contain:layout style`, `blur(20px)`, `:focus-visible` fix, Light-DOM `(0,3,1)`, GPU-isolated `.mvc-speed-val`), `Symbol.for` boot guard & strict `_isExtApi` `__mvcCtrl` bridge (L6546–6563) |
 
 ---
 
 ## 5. Single-Source-of-Truth Rule (CRITICAL)
-- The **Userscript** and the **Firefox Add-on's `content.js`** MUST ALWAYS remain **100% byte-for-byte identical**.
+- The **Userscript** (`userscript/open-video-controller.user.js`) and the **Firefox Add-on's `extension/content.js`** MUST ALWAYS remain **100% byte-for-byte identical**.
 - Add-on-only features (popup bridge, `storage.local` cross-tab sync, per-site rules, themes, live config overrides) belong strictly inside `addon-tail.js`, `addon-themes.js`, `popup.html`, and `popup.js`.
-- `content.js` exposes `ctrl._C = C` and `window.__mvcCtrl = ctrl` ONLY when `browser.storage?.local` or `chrome.storage?.local` exists.
+- `content.js` exposes `ctrl._C = C` and `window.__mvcCtrl = ctrl` ONLY when `_isExtApi` confirms a real WebExtension environment (`runtime.id`, `runtime.getURL`, `storage.local.get/set`, `storage.onChanged.addListener`).
 - `C.HOLD_MS`, `C.DRAG_PX * C.DRAG_PX`, and `C.CORNER_SNAP_DIST * C.CORNER_SNAP_DIST` must always be read live from `C` so `addon-tail.js` stays minimal.
 
 ---
 
 ## 6. Non-Negotiable Technical & Safety Invariants
-1. **Userscript Headers:** Keep `@grant none`, `@run-at document-start`, `@match *://*/*`, and `@license GPL-3.0`.
-2. **AMO & Security Compliance:** ZERO `innerHTML`, `outerHTML`, `eval(`, `new Function`, `console.*`, or `window.VSC`. Build all DOM strictly via `document.createElement` / `createElementNS` and `textContent` / `Text.data`. `manifest.json` must use `permissions: ["storage"]` only.
+1. **Userscript Headers:** Keep `@grant none`, `@run-at document-start`, `@match *://*/*`, `@match file:///*`, `@namespace https://github.com/nasimul-hasan/open-video-controller`, and `@license GPL-3.0`.
+2. **AMO & Security Compliance:** ZERO `innerHTML`, `outerHTML`, `eval(`, `new Function`, `console.*`, or `window.VSC`. Build all DOM strictly via `document.createElement` / `createElementNS` and `textContent` / `Text.data`. `manifest.json` must use `permissions: ["storage"]` only. Keep `Symbol.for('ovc.crystal.pro.active')` boot guard (no `window.__mvcActive`, no `mvc-ping` event fingerprinting) and strict `_isExtApi` bridge check.
 3. **No Single-Eye Icon:** Never use `👁` or `eyeOff` icon; use clear text (`Show/Hide`) or the `hidePill` chevron icon.
-4. **Zero Monkey-Patching:** Never override `attachShadow`, `HTMLMediaElement.prototype`, or host site globals.
-5. **CSS Isolation & Theme Integrity:** Keep Light-DOM `(0,3,1)` selector specificity (`.mvc-ui-wrap .mvc-panel`, `.mvc-menu.mvc-menu`). Never hardcode opaque colors in `.mvc-sliding` or `.mvc-speed-toast.snapped` that break light/gold themes (use `--mvc-snap-fg` / `--mvc-snap-bd` tokens; Ceramic defines light-mode overrides in `addon-themes.js`).
-6. **120Hz Glide Slider Performance (Verified on Real Android 10 / Firefox 163):**
-   - **NEVER** put `backdrop-filter` on `.mvc-panel` or `.mvc-speed-toast` (`backdrop-filter` is allowed ONLY on `.mvc-menu` when open).
-   - Keep `.mvc-speed-val` on its own isolated GPU layer (`contain: strict; transform: translateZ(0)`) and update digits via persistent `Text.data` (zero `childList` mutations).
-   - Keep `.mvc-panel` completely static during slide (no mid-slide `speedBtn` DOM updates; pre-measure `speedBtn.offsetWidth` on `pointerdown`; use box-shadow rim instead of border-width change on `.mvc-sliding` so slide entry causes `0px` layout shift).
-   - Keep live audio responsive during the glide: `0ms` initial trigger (`lastRateWriteAt = 0`), `110ms` / `0.025×` macrotask (`setTimeout(0)`) writes with `{ suppressPropagation: true }` + `110ms` finger-pause settle + single propagated commit on `pointerup`.
-   - Keep panel `touchmove` passive (`PAS`) on Android so APZ never stalls on the main thread (keep `{ passive: false }` only on iOS).
+4. **Zero Monkey-Patching:** Never override `attachShadow`, `HTMLMediaElement.prototype`, `history.pushState`, or host site globals.
+5. **CSS Isolation & Theme Integrity:** Keep Light-DOM `(0,3,1)` selector specificity (`.mvc-ui-wrap .mvc-panel`, `.mvc-menu.mvc-menu`). Never hardcode opaque colors in `.mvc-sliding` or `.mvc-speed-toast.snapped` that break light/gold themes (use `--mvc-snap-fg` / `--mvc-snap-bd` tokens; Ceramic defines light-mode overrides in `addon-themes.js`). Keep `:focus-visible` outlines visible on all menu inputs/sliders.
+6. **120Hz Glide Slider & Android Settings Performance (Verified on Real Android 10 / Firefox 163):**
+   - **NEVER** put `backdrop-filter` on `.mvc-panel` or `.mvc-speed-toast` (`backdrop-filter` is allowed ONLY on `.mvc-menu` when open, capped at `blur(20px)` with `contain: layout style`).
+   - Keep `.mvc-speed-val` on its own isolated GPU layer (`contain: strict; transform: translateZ(0)`) and update digits via persistent `Text.data`.
+   - Keep `.mvc-panel` static during slide (`0px` shift, pre-measured `offsetWidth`, box-shadow rim), `0ms`-start + `110ms`/`0.025×` live macrotask writes with `{ suppressPropagation: true }` + `110ms` settle + passive `touchmove` on Android.
+   - Keep idle Settings menu pre-warm, single-pass `toggleMenu` frame-tree open, and deferred greeting `Intl` calendar lookup so Firefox Android Settings opens instantaneously.
 7. **0ms Ear-Safety Volume Protection & Cross-Tab Sync:**
-   - Synchronous 0ms volume guard stops YouTube/Reels 100% bursts at low custom volume.
-   - `addon-tail.js` preserves active Boost (`>100%`) when other tabs change non-volume settings, while still resetting Boost on `↺ Reset All` (`mvc_volume` removal). Keep echo suppression (`pendingWrites` / `selfWriteAt`).
-8. **Background-Tab Install Wakeup & Layout Behavior:**
-   - Preserve `_pendingVisEval` wakeup on `visibilitychange`/`pageshow`/`focus` and `_purgeDeadOrphans()` in `init()`.
-   - Preserve `mvc-opened-above` (`flex-direction: column-reverse`) when Speed Menu opens above the pill, plus Fullscreen / Shadow DOM / `<dialog>` / Reels & Shorts / Dark Reader compatibility.
+   - Synchronous 0ms volume guard clamps site volume blasts while allowing site mute (`volume = 0`), keyboard ArrowUp/Down volume, and clean removal on `resetAll()` / site disable.
+   - `addon-tail.js` preserves active Boost (`>100%`) across non-volume cross-tab syncs, queues cross-tab updates received mid-slide (`pendingSync`), and resets Boost cleanly on `↺ Reset All`.
+8. **Background-Tab Wakeup & Layout Behavior:**
+   - Preserve `_pendingVisEval` wakeup on `visibilitychange`/`pageshow`/`focus`, `_purgeDeadOrphans()` in `init()`, `mvc-opened-above` Speed Menu stacking, `90°/270°` `effZoom` pill anchoring, and Fullscreen / Shadow DOM / `<dialog>` / `srcdoc` iframe / Reels & Shorts / Dark Reader compatibility.
 
 ---
 
-## 7. Target GitHub Repository Structure
+## 7. Repository Structure
 ```text
 open-video-controller/
 ├── README.md
-├── LICENSE                                  # GPL-3.0
+├── LICENSE                                  # GPL-3.0 + MIT Third-Party Notice (VSC)
 ├── PROJECT_INSTRUCTIONS.md                  # This handover guide & project map
-├── VSC_UPSTREAM_SYNC_MAP.md                 # Upstream VSC v0.11.2 parity map
+├── VSC_UPSTREAM_SYNC_MAP.md                 # Upstream VSC v0.12.0 parity map
 ├── userscript/
-│   └── open-video-controller.user.js        # Main GreasyFork userscript (v30.1.10)
-├── extension/                               # Firefox MV3 Add-on source (Huge-30.1.10.zip)
+│   └── open-video-controller.user.js        # Main GreasyFork userscript (v30.2.5)
+├── extension/                               # Firefox MV3 Add-on source
 │   ├── manifest.json
 │   ├── content.js                           # Exact byte-for-byte copy of userscript
 │   ├── addon-tail.js
@@ -132,5 +128,5 @@ open-video-controller/
 ├── docs/
 │   └── greasyfork-description.html          # GreasyFork HTML description (#547797)
 └── scripts/
-    └── build-addon.sh                       # Copies userscript -> extension/content.js & builds release zip
+    └── build-addon.sh                       # Copies userscript -> extension/content.js, audits & zips
 ```

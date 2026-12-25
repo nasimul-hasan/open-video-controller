@@ -397,7 +397,7 @@
     </div>
     <div class="head-right">
       <button type="button" class="power-btn" id="powerToggleBtn" title="Enable or Pause Extension Globally">⏻ ON</button>
-      <span class="badge">v30.2.4</span>
+      <span class="badge">v30.2.5</span>
     </div>
   </div>
 
@@ -432,11 +432,11 @@
     </div>
   </div>
 
-  <div class="tabs">
-    <button type="button" class="tab-btn active" id="tabStyleBtn">🎨 Style</button>
-    <button type="button" class="tab-btn" id="tabSitesBtn">🌐 Sites</button>
-    <button type="button" class="tab-btn" id="tabConfigBtn">⚙️ Config</button>
-    <button type="button" class="tab-btn" id="tabKeysBtn">⌨️ Keys</button>
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab-btn active" id="tabStyleBtn" role="tab" aria-selected="true">🎨 Style</button>
+    <button type="button" class="tab-btn" id="tabSitesBtn" role="tab" aria-selected="false">🌐 Sites</button>
+    <button type="button" class="tab-btn" id="tabConfigBtn" role="tab" aria-selected="false">⚙️ Config</button>
+    <button type="button" class="tab-btn" id="tabKeysBtn" role="tab" aria-selected="false">⌨️ Keys</button>
   </div>
 
   <!-- TAB 1: GLOBAL APPEARANCE & CUSTOM CSS -->
@@ -580,14 +580,14 @@
           <span class="label">Smart Rate Lock</span>
           <span class="sub-label">Fights autonomous resets while adopting native menus</span>
         </div>
-        <button type="button" class="sw-toggle on" id="sw_selfCorrect" aria-label="Smart Rate Lock"></button>
+        <button type="button" class="sw-toggle on" id="sw_selfCorrect" role="switch" aria-checked="true" aria-label="Smart Rate Lock"></button>
       </div>
       <div class="row">
         <div>
           <span class="label">Remember Speed</span>
           <span class="sub-label">Persist last speed across reloads &amp; tabs</span>
         </div>
-        <button type="button" class="sw-toggle on" id="sw_rememberSpeed" aria-label="Remember Speed"></button>
+        <button type="button" class="sw-toggle on" id="sw_rememberSpeed" role="switch" aria-checked="true" aria-label="Remember Speed"></button>
       </div>
       <div class="row">
         <div>
@@ -614,14 +614,14 @@
           <span class="label">HTML5 &lt;audio&gt; Support</span>
           <span class="sub-label">Control podcasts &amp; web audio players</span>
         </div>
-        <button type="button" class="sw-toggle on" id="sw_audioSupport" aria-label="HTML5 Audio Support"></button>
+        <button type="button" class="sw-toggle on" id="sw_audioSupport" role="switch" aria-checked="true" aria-label="HTML5 Audio Support"></button>
       </div>
       <div class="row">
         <div>
           <span class="label">Start Hidden</span>
           <span class="sub-label">Keep pill hidden until H / V pressed</span>
         </div>
-        <button type="button" class="sw-toggle" id="sw_startHidden" aria-label="Start Hidden"></button>
+        <button type="button" class="sw-toggle" id="sw_startHidden" role="switch" aria-checked="false" aria-label="Start Hidden"></button>
       </div>
       <div class="row">
         <span class="label">Default Speed (×)</span>
@@ -786,7 +786,7 @@
     </div>
   </div>
 
-  <!-- TAB 4: PC KEYBOARD SHORTCUTS (MODIFIER CHORDS + 14 ACTIONS) -->
+  <!-- TAB 4: PC KEYBOARD SHORTCUTS (MODIFIER CHORDS + 18 ACTIONS) -->
   <div class="section" id="secKeys">
     <div class="card">
       <div class="row">
@@ -794,7 +794,7 @@
           <span class="label">Exclusive Shortcuts Mode</span>
           <span class="sub-label">Block conflicting host-site shortcuts (stopImmediatePropagation)</span>
         </div>
-        <button type="button" class="sw-toggle" id="sw_exclusiveKeys" aria-label="Exclusive Shortcuts"></button>
+        <button type="button" class="sw-toggle" id="sw_exclusiveKeys" role="switch" aria-checked="false" aria-label="Exclusive Shortcuts"></button>
       </div>
     </div>
 
@@ -808,72 +808,72 @@
       <div class="row">
         <span class="label">Decrease Speed (−0.1×)</span>
         <div class="key-pair">
-          <input type="text" id="key_speedDown" class="key-input" readonly>
-          <input type="text" id="key_speedDownAlt" class="key-input" readonly>
+          <input type="text" id="key_speedDown" class="key-input" aria-label="Decrease Speed Primary" readonly>
+          <input type="text" id="key_speedDownAlt" class="key-input" aria-label="Decrease Speed Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Increase Speed (+0.1×)</span>
         <div class="key-pair">
-          <input type="text" id="key_speedUp" class="key-input" readonly>
-          <input type="text" id="key_speedUpAlt" class="key-input" readonly>
+          <input type="text" id="key_speedUp" class="key-input" aria-label="Increase Speed Primary" readonly>
+          <input type="text" id="key_speedUpAlt" class="key-input" aria-label="Increase Speed Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Reset / Toggle 1.0×</span>
         <div class="key-pair">
-          <input type="text" id="key_speedReset" class="key-input" readonly>
-          <input type="text" id="key_speedResetAlt" class="key-input" readonly>
+          <input type="text" id="key_speedReset" class="key-input" aria-label="Reset Speed Primary" readonly>
+          <input type="text" id="key_speedResetAlt" class="key-input" aria-label="Reset Speed Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Fast Speed Toggle</span>
         <div class="key-pair">
-          <input type="text" id="key_fastSpeed" class="key-input" readonly>
-          <input type="text" id="key_fastSpeedAlt" class="key-input" readonly>
+          <input type="text" id="key_fastSpeed" class="key-input" aria-label="Fast Speed Primary" readonly>
+          <input type="text" id="key_fastSpeedAlt" class="key-input" aria-label="Fast Speed Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Rewind (Skip Back)</span>
         <div class="key-pair">
-          <input type="text" id="key_skipBack" class="key-input" readonly>
-          <input type="text" id="key_skipBackAlt" class="key-input" readonly>
+          <input type="text" id="key_skipBack" class="key-input" aria-label="Rewind Primary" readonly>
+          <input type="text" id="key_skipBackAlt" class="key-input" aria-label="Rewind Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Fast-Forward (Skip)</span>
         <div class="key-pair">
-          <input type="text" id="key_skipForward" class="key-input" readonly>
-          <input type="text" id="key_skipForwardAlt" class="key-input" readonly>
+          <input type="text" id="key_skipForward" class="key-input" aria-label="Fast-Forward Primary" readonly>
+          <input type="text" id="key_skipForwardAlt" class="key-input" aria-label="Fast-Forward Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Set Time Marker</span>
         <div class="key-pair">
-          <input type="text" id="key_setMark" class="key-input" readonly>
-          <input type="text" id="key_setMarkAlt" class="key-input" readonly>
+          <input type="text" id="key_setMark" class="key-input" aria-label="Set Time Marker Primary" readonly>
+          <input type="text" id="key_setMarkAlt" class="key-input" aria-label="Set Time Marker Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Jump / Return Marker</span>
         <div class="key-pair">
-          <input type="text" id="key_jumpMark" class="key-input" readonly>
-          <input type="text" id="key_jumpMarkAlt" class="key-input" readonly>
+          <input type="text" id="key_jumpMark" class="key-input" aria-label="Jump Marker Primary" readonly>
+          <input type="text" id="key_jumpMarkAlt" class="key-input" aria-label="Jump Marker Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Play / Pause Media</span>
         <div class="key-pair">
-          <input type="text" id="key_playPause" class="key-input" readonly>
-          <input type="text" id="key_playPauseAlt" class="key-input" readonly>
+          <input type="text" id="key_playPause" class="key-input" aria-label="Play Pause Primary" readonly>
+          <input type="text" id="key_playPauseAlt" class="key-input" aria-label="Play Pause Alt" readonly>
         </div>
       </div>
 
@@ -883,40 +883,48 @@
           <span class="warn-note">Video only</span>
         </div>
         <div class="key-pair">
-          <input type="text" id="key_pip" class="key-input" readonly>
-          <input type="text" id="key_pipAlt" class="key-input" readonly>
+          <input type="text" id="key_pip" class="key-input" aria-label="Picture-in-Picture Primary" readonly>
+          <input type="text" id="key_pipAlt" class="key-input" aria-label="Picture-in-Picture Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Hide / Show Controller</span>
         <div class="key-pair">
-          <input type="text" id="key_hideUI" class="key-input" readonly>
-          <input type="text" id="key_hideUIAlt" class="key-input" readonly>
+          <input type="text" id="key_hideUI" class="key-input" aria-label="Hide Show Controller Primary" readonly>
+          <input type="text" id="key_hideUIAlt" class="key-input" aria-label="Hide Show Controller Alt" readonly>
+        </div>
+      </div>
+
+      <div class="row">
+        <span class="label">Open Settings Menu</span>
+        <div class="key-pair">
+          <input type="text" id="key_openSettings" class="key-input" aria-label="Open Settings Menu Primary" readonly>
+          <input type="text" id="key_openSettingsAlt" class="key-input" aria-label="Open Settings Menu Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Volume Up (+5%)</span>
         <div class="key-pair">
-          <input type="text" id="key_volUp" class="key-input" readonly>
-          <input type="text" id="key_volUpAlt" class="key-input" readonly>
+          <input type="text" id="key_volUp" class="key-input" aria-label="Volume Up Primary" readonly>
+          <input type="text" id="key_volUpAlt" class="key-input" aria-label="Volume Up Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Volume Down (−5%)</span>
         <div class="key-pair">
-          <input type="text" id="key_volDown" class="key-input" readonly>
-          <input type="text" id="key_volDownAlt" class="key-input" readonly>
+          <input type="text" id="key_volDown" class="key-input" aria-label="Volume Down Primary" readonly>
+          <input type="text" id="key_volDownAlt" class="key-input" aria-label="Volume Down Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Mute / Unmute</span>
         <div class="key-pair">
-          <input type="text" id="key_mute" class="key-input" readonly>
-          <input type="text" id="key_muteAlt" class="key-input" readonly>
+          <input type="text" id="key_mute" class="key-input" aria-label="Mute Unmute Primary" readonly>
+          <input type="text" id="key_muteAlt" class="key-input" aria-label="Mute Unmute Alt" readonly>
         </div>
       </div>
 
@@ -926,24 +934,24 @@
           <span class="warn-note">Video only · includes filters</span>
         </div>
         <div class="key-pair">
-          <input type="text" id="key_screenshot" class="key-input" readonly>
-          <input type="text" id="key_screenshotAlt" class="key-input" readonly>
+          <input type="text" id="key_screenshot" class="key-input" aria-label="Screenshot Primary" readonly>
+          <input type="text" id="key_screenshotAlt" class="key-input" aria-label="Screenshot Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Frame Step Back (−1f)</span>
         <div class="key-pair">
-          <input type="text" id="key_frameBack" class="key-input" readonly>
-          <input type="text" id="key_frameBackAlt" class="key-input" readonly>
+          <input type="text" id="key_frameBack" class="key-input" aria-label="Frame Step Back Primary" readonly>
+          <input type="text" id="key_frameBackAlt" class="key-input" aria-label="Frame Step Back Alt" readonly>
         </div>
       </div>
 
       <div class="row">
         <span class="label">Frame Step Forward (+1f)</span>
         <div class="key-pair">
-          <input type="text" id="key_frameFwd" class="key-input" readonly>
-          <input type="text" id="key_frameFwdAlt" class="key-input" readonly>
+          <input type="text" id="key_frameFwd" class="key-input" aria-label="Frame Step Forward Primary" readonly>
+          <input type="text" id="key_frameFwdAlt" class="key-input" aria-label="Frame Step Forward Alt" readonly>
         </div>
       </div>
     </div>
@@ -957,7 +965,7 @@
     </div>
   </div>
 
-  <div class="status-msg" id="statusMsg"></div>
+  <div class="status-msg" id="statusMsg" role="status" aria-live="polite"></div>
 
   <div class="dev-footer">
     <div class="dev-top">

@@ -202,10 +202,32 @@
       const d = String(rawDom || '').trim().replace(/^www\./, '').toLowerCase();
       return Boolean(d && (norm === d || norm.endsWith('.' + d)));
     };
-    return css.replace(
-      /:root\[style\*='--(?:mvc|vsc)-domain:\s*"([^"]+)"'\]([^{]*)\{([^}]*)\}/g,
-      (_, domain, selector, body) => (matchesDomain(domain) ? `${selector.trim() || ':root'}{${body}}` : '')
-    );
+    const rx = /:root\[style\*='--(?:mvc|vsc)-domain:\s*"([^"]+)"'\]([^{]*)\{/g;
+    let out = '', pos = 0, m;
+    while ((m = rx.exec(css))) {
+      out += css.slice(pos, m.index);
+      const bodyStart = rx.lastIndex;
+      let depth = 1, i = bodyStart;
+      while (i < css.length && depth > 0) {
+        const ch = css[i];
+        if (ch === '{') depth++;
+        else if (ch === '}') depth--;
+        i++;
+      }
+      if (depth !== 0) {
+        out += css.slice(m.index);
+        pos = css.length;
+        break;
+      }
+      const body = css.slice(bodyStart, i - 1);
+      if (matchesDomain(m[1])) {
+        out += `${m[2].trim() || ':root'}{${body}}`;
+      }
+      pos = i;
+      rx.lastIndex = i;
+    }
+    if (pos < css.length) out += css.slice(pos);
+    return out;
   };
 
   const buildExtraCss = () => {
