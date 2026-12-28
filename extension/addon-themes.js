@@ -48,8 +48,8 @@
       `--mvc-rim-grad:radial-gradient(50% 120% at 8% 10%,rgba(186,230,253,.92) 0%,rgba(196,181,253,.44) 44%,rgba(255,255,255,.08) 78%),radial-gradient(50% 120% at 92% 90%,rgba(251,207,232,.90) 0%,rgba(125,211,252,.44) 44%,rgba(255,255,255,.06) 78%);` +
       `--mvc-spd-bg:linear-gradient(135deg,rgba(56,189,248,.28) 0%,rgba(168,85,247,.22) 100%);` +
       `--mvc-spd-bd:rgba(224,242,254,.68);` +
-      `--mvc-menu-bg:radial-gradient(100% 50% at 15% 0%,rgba(56,189,248,.22) 0%,transparent 58%),radial-gradient(100% 50% at 88% 100%,rgba(244,114,182,.18) 0%,transparent 58%),linear-gradient(168deg,rgba(18,24,42,.56) 0%,rgba(10,14,26,.68) 100%);` +
-      `--mvc-speed-bg:radial-gradient(100% 55% at 15% 0%,rgba(56,189,248,.22) 0%,transparent 58%),radial-gradient(100% 55% at 88% 100%,rgba(244,114,182,.18) 0%,transparent 58%),linear-gradient(168deg,rgba(18,24,42,.54) 0%,rgba(10,14,26,.66) 100%)}`,
+      `--mvc-menu-bg:radial-gradient(100% 50% at 15% 0%,rgba(56,189,248,.22) 0%,transparent 58%),radial-gradient(100% 50% at 88% 100%,rgba(244,114,182,.18) 0%,transparent 58%),linear-gradient(168deg,rgba(18,24,42,.78) 0%,rgba(10,14,26,.84) 100%);` +
+      `--mvc-speed-bg:radial-gradient(100% 55% at 15% 0%,rgba(56,189,248,.22) 0%,transparent 58%),radial-gradient(100% 55% at 88% 100%,rgba(244,114,182,.18) 0%,transparent 58%),linear-gradient(168deg,rgba(18,24,42,.76) 0%,rgba(10,14,26,.82) 100%)}`,
 
     vision: `${ROOT}{${NO_RIM}` +
       `--mvc-accent:#38bdf8;--mvc-accent-hi:#7dd3fc;--mvc-accent-deep:#0a84ff;--mvc-cta-fg:#fff;` +
@@ -68,7 +68,7 @@
       `--mvc-icon-sh:drop-shadow(0 1px 1.8px rgba(0,0,0,.66));--mvc-txt-sh:0 1px 2px rgba(0,0,0,.64);` +
       `--mvc-menu-bg:radial-gradient(120% 55% at 20% 0%,rgba(255,255,255,.14) 0%,transparent 62%),linear-gradient(168deg,rgba(32,38,50,.82) 0%,rgba(18,22,30,.88) 54%,rgba(11,14,20,.92) 100%);` +
       `--mvc-menu-bd:.5px solid rgba(255,255,255,.30);` +
-      `--mvc-speed-bg:radial-gradient(115% 65% at 20% 0%,rgba(255,255,255,.20) 0%,transparent 60%),linear-gradient(168deg,rgba(34,40,54,.68) 0%,rgba(18,22,32,.76) 55%,rgba(11,14,22,.84) 100%);` +
+      `--mvc-speed-bg:radial-gradient(115% 65% at 20% 0%,rgba(255,255,255,.20) 0%,transparent 60%),linear-gradient(168deg,rgba(34,40,54,.78) 0%,rgba(18,22,32,.84) 55%,rgba(11,14,22,.88) 100%);` +
       `--mvc-speed-bd:.5px solid rgba(255,255,255,.38)}`,
 
     obsidian: `${ROOT}{${NO_RIM}` +
@@ -168,7 +168,7 @@
       `--mvc-spd-bd:rgba(153,246,228,.64);--mvc-spd-fg:#ccfbf1;` +
       `--mvc-menu-bg:radial-gradient(110% 45% at 15% 0%,rgba(45,212,191,.20) 0%,transparent 60%),radial-gradient(100% 45% at 90% 100%,rgba(251,146,60,.16) 0%,transparent 60%),linear-gradient(170deg,rgba(12,26,36,.76) 0%,rgba(8,16,24,.84) 100%);` +
       `--mvc-menu-bd:.5px solid rgba(153,246,228,.40);` +
-      `--mvc-speed-bg:radial-gradient(110% 50% at 18% 0%,rgba(45,212,191,.22) 0%,transparent 60%),radial-gradient(95% 50% at 88% 100%,rgba(251,146,60,.16) 0%,transparent 60%),linear-gradient(170deg,rgba(12,26,36,.72) 0%,rgba(8,16,24,.82) 100%);` +
+      `--mvc-speed-bg:radial-gradient(110% 50% at 18% 0%,rgba(45,212,191,.22) 0%,transparent 60%),radial-gradient(95% 50% at 88% 100%,rgba(251,146,60,.16) 0%,transparent 60%),linear-gradient(170deg,rgba(12,26,36,.76) 0%,rgba(8,16,24,.84) 100%);` +
       `--mvc-speed-bd:.5px solid rgba(153,246,228,.44);` +
       `--mvc-card-bg:rgba(8,20,28,.34);--mvc-card-bd:rgba(153,246,228,.20);` +
       `--mvc-tab-active-bg:linear-gradient(135deg,rgba(45,212,191,.44) 0%,rgba(13,148,136,.36) 100%);` +
