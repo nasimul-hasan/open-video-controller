@@ -856,11 +856,11 @@
       Object.entries(all || {}).forEach(([k, v]) => {
         if (k.startsWith('mvc_') && k !== 'mvc_popup_cmd' && k !== 'mvc_active_site' && k !== 'mvc_options_tab' && !k.startsWith('mvc_dbg_')) clean[k] = v;
       });
-      const blob = new Blob([JSON.stringify({ app: 'open-video-controller', version: '30.2.6', settings: clean }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ app: 'open-video-controller', version: '30.2.7', settings: clean }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'open-video-controller-30.2.6-backup.json';
+      a.download = 'open-video-controller-30.2.7-backup.json';
       document.body.appendChild(a);
       a.click();
       a.remove();
