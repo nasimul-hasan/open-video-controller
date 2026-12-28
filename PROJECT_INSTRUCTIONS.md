@@ -4,7 +4,7 @@
 - **Project Name:** Open Video Controller (Crystal Pro): Speed, 300% Booster, Zoom [Mobile & PC]
 - **Author:** Nasimul Hasan Maruf (`nh.nasimul@gmail.com`)
 - **License:** GPL-3.0 (VSC pure arbitration modules ported under MIT — see `LICENSE` & `VSC_UPSTREAM_SYNC_MAP.md`)
-- **Current Stable Baseline:** **`v30.2.7`** (Zero `backdrop-filter` blur anywhere for 6× faster Android menu opens with translucent 76–84% glass menus and 100% preserved Dewdrop pill look, zero background `PerformanceObserver`, `style`-only `videoMutationObserver`, transparent `.mvc-backdrop`, pre-warmed `will-change` for 0-drop 59 FPS slide entry, plus Full-Tab Settings, Deep Audit hardening & VSC `v0.12.0` sync)
+- **Current Stable Baseline:** **`v30.2.7`** (Zero `backdrop-filter` blur anywhere for 6× faster Android menu opens with translucent 76–84% glass menus and 100% preserved Dewdrop pill look, zero background `PerformanceObserver`, active-only `will-change` compositing (`60 FPS` on Android Firefox), `style`-only `videoMutationObserver`, transparent `.mvc-backdrop`, plus Full-Tab Settings, Deep Audit hardening & VSC `v0.12.0` sync)
 - **GreasyFork Listing:** https://greasyfork.org/en/scripts/547797/
 - **Firefox Add-on (AMO):** https://addons.mozilla.org/firefox/addon/open_video_controller/
 - **Firefox Extension ID:** `{199632b5-8dd2-4205-899d-0b1f5ad03239}` (`strict_min_version: 128.0` for Desktop & Android, `permissions: ["storage"]` only, `data_collection_permissions.required: ["none"]`)
@@ -18,7 +18,7 @@
 - **Verification Before Release:** Before calling any release ready, always run:
   1. `./scripts/build-addon.sh` (`node --check` on all JS files, forbidden-API static audit, `manifest.json` check, 3-way SHA-256 parity check `userscript === extension/content.js === dist/zip/content.js`)
   2. Node.js differential test vs upstream VSC `v0.12.0` + pure-logic unit tests
-  3. Automated Chromium + Firefox Playwright suites (security, features, popup + full-tab UI, 120Hz glide slider `0px` shift, zero-blur / pre-warmed `will-change` / zero `PerformanceObserver` checks)
+  3. Automated Chromium + Firefox Playwright suites (security, features, popup + full-tab UI, 120Hz glide slider `0px` shift, zero-blur / active-only `will-change` / zero `PerformanceObserver` checks)
 - **GitHub Publishing:** **NEVER push to GitHub without explicit user permission.** When asked, commit cleanly and push via the connected GitHub plugin.
 
 ---
@@ -28,7 +28,7 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 
 | Task Type in OVC | Skill(s) to Load | What to SKIP (Saves Tokens!) |
 |---|---|---|
-| **Any OVC task (first orientation)** | `ovc-crystal-pro` *(saved project skill — optional if you already read this file)* | Do not re-read full 6,539-line `content.js`; jump straight to line ranges in §4. |
+| **Any OVC task (first orientation)** | `ovc-crystal-pro` *(saved project skill — optional if you already read this file)* | Do not re-read full 6,544-line `content.js`; jump straight to line ranges in §4. |
 | **Bug fix, slider lag/jank, Reels/Shorts, VSC arbitration, audio boost, site fix** | `systematic-debugging` *(only if root cause is unclear)* + `verification-before-completion` *(before final claim)* | **Skip ALL UI/design/typography/color/React skills.** |
 | **Theme colors, Ceramic light mode, contrast tweaks** | `better-colors` ONLY | Skip `visual-design-foundations` & `frontend-design` (redundant overlap). |
 | **Pill / menu / popup layout, spacing, or border/shadow polish** | `better-ui` **OR** `better-layout` (pick ONE) | Skip `responsive-design` (unless popup breakpoints change) and skip `web-app-development`. |
@@ -45,10 +45,10 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 ## 4. Complete Project & Codebase Architecture Map (`v30.2.7`)
 
 ### A. Core Project Files
-1. `userscript/open-video-controller.user.js` — Single-file Production Userscript (**6,539 lines**, byte-identical to `extension/content.js`).
+1. `userscript/open-video-controller.user.js` — Single-file Production Userscript (**6,544 lines**, byte-identical to `extension/content.js`).
 2. `dist/open-video-controller-30.2.7.zip` (built from `extension/`):
    - `manifest.json` (MV3, `v30.2.7`, `permissions: ["storage"]`, `options_ui: options.html (open_in_tab: true)`, Gecko ID `{199632b5-8dd2-4205-899d-0b1f5ad03239}`, loads `content.js` → `addon-tail.js` → `addon-themes.js` at `document_start`, `all_frames: true`)
-   - `content.js` (**6,539 lines** — **100% byte-identical** to the Userscript)
+   - `content.js` (**6,544 lines** — **100% byte-identical** to the Userscript)
    - `addon-tail.js` (**1,081 lines** — MV3 `storage.local` cross-tab sync with `pendingSync` slide-safe retry, hostname-only per-site rules compiler + SPA refresh, global power toggle, `mvc_site_speeds` & `mvc_site_volumes` LRU-200, custom modifier chords incl. `Shift+O` & `Shift+symbol`, exclusive shortcuts mode, deferred greeting toast for Android speed, popup live-deck bridge, boost-safe volume sync)
    - `addon-themes.js` (**330 lines** — 9 themes: `dewdrop` default, `hydro`, `prism`, `vision`, `obsidian`, `ceramic`, `cinema`, `aurora`, `classic`; 100% original crystal pill look + translucent 76–84% non-blur menus; 3 dock sizes; skip icon modes; balanced brace-depth domain-scoped Custom CSS injector)
    - `popup.html` (**269 lines**) & `popup.js` (**271 lines**) — Ultra-light uBlock-Origin-style Quick Remote popup (reads only 3 storage keys: Power Switch, 1-Tap Current Site Bar with `addonEnabled` guard & `.ok` Pin highlight, Live Speed Deck, `⚙️ Open Full Settings` launcher with 4 tab quick-jump buttons, coarse-pointer Android full-width fit, and Developer Footer)
@@ -73,12 +73,12 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 | **L2509–2673** | Screen-Off Sleep Timer | `setSleepTimer` (presets, custom, `end` incl. looping videos), `_finishSleepEndOfVideo`, multi-video `_sleepRestores` 5s fade & pause-all, `_siteDisabled` guards |
 | **L2674–3932** | Menus, Telemetry, Frame Step & Screenshot | `ensureSkipMenu`, `ensureSpeedMenu`, `getTelemetry` (Live ETA), `ensureSettingsMenu` (3-tab ARIA Bento), `syncSettingsUI`, `togglePiP`, `stepFrame`, `takeScreenshot` (WebGL/2D/DRM-safe PNG, on-demand resource scan only) |
 | **L3933–4290** | Global Input & Shortcuts | `bindDockBtn`, `attachEventListeners` (own-UI input guard, stuck mouse pointer release, body-focus Arrow volume), `handleKeyDown` (`Shift+S`, `Shift+O`, `retractHandledKey`, IME & nested Shadow input protection) |
-| **L4291–4539** | **120Hz Glide Speed Slider** | `_getSpeedToastPos`, `attachSpeedButtonListeners` (pre-measured `offsetWidth`, static pill), `_commitLiveSlideRate` (L4466–4478, `{ suppressPropagation: true }` L4475), `updateSpeedSlider` (0ms start, 110ms/0.025× macrotask writes + 110ms settle) |
-| **L4540–5113** | Positioning & Panel Drag | `getPreferredContainer` (exact domain checks), `getUntransformedVideoBox` (`effZoom` 90°/270° auto-fit fix), `calculateDefaultLocalCoords`, `attachPanelDragListeners` (Android passive `touchmove`, iOS `preventDefault`) |
-| **L5114–5821** | Active Video Selection & Observers | `hitTestPoint`, `evaluateActive` (iframe-safe), `setActiveVideo` (`style`-only `videoMutationObserver`, idle Settings menu pre-warm with retry), `attachUIToVideo` (container position save/restore), `handleEvent`, `handleTimeUpdate`, `setupObservers`, `_pruneDisconnectedMedia`, `handleMutation` (SPA href check + shadow-host prune) |
-| **L5822–6023** | Show/Hide, Menus, Fullscreen & Transform/Filters | `showUI`/`hideUI`, single-pass `toggleMenu`/`placeMenu` (zero multi-rebuild on Firefox Android), `handlePlayPauseClick` (`isSurrendered`), `onFullScreenChange`, `applyVideoTransform` (`90°/270°` Auto-Fit), `applyVideoFilters` |
-| **L6024–6294** | Raw 300% Booster, Profiles & Mono | `_syncLateAudioFx`, `_isCorsBlocked` (incl. `302` redirect taint check), `_syncAudioRouting` (clean FX bypass), `setupAudioBooster`, `setAudioProfile` (`voice`/`night`/`bass`), `toggleMonoAudio`, `updateVolume`, `toggleMute` |
-| **L6295–6540** | Toasts, Styles & Boot IIFE | `showToast`, `showSpeedToast`, `showAndMeasure`, `injectStyles`, `_getStyles` (zero `backdrop-filter` anywhere, 76–84% translucent menus, original Dewdrop crystal pill, transparent `.mvc-backdrop`, pre-warmed `will-change` on `.mvc-ui-wrap`/`.mvc-speed-toast`, `:focus-visible`, Light-DOM `(0,3,1)`, GPU-isolated `.mvc-speed-val`), `Symbol.for` boot guard & strict `_isExtApi` `__mvcCtrl` bridge (L6523–6540) |
+| **L4291–4541** | **120Hz Glide Speed Slider** | `_getSpeedToastPos`, `attachSpeedButtonListeners` (pre-measured `offsetWidth`, `.mvc-active-gpu` active-only `will-change`, static pill), `_commitLiveSlideRate` (L4468–4480, `{ suppressPropagation: true }` L4477), `updateSpeedSlider` (0ms start, 110ms/0.025× macrotask writes + 110ms settle) |
+| **L4542–5117** | Positioning & Panel Drag | `getPreferredContainer` (exact domain checks), `getUntransformedVideoBox` (`effZoom` 90°/270° auto-fit fix), `calculateDefaultLocalCoords`, `attachPanelDragListeners` (`.mvc-active-gpu` active-only `will-change`, Android passive `touchmove`, iOS `preventDefault`) |
+| **L5118–5825** | Active Video Selection & Observers | `hitTestPoint`, `evaluateActive` (iframe-safe), `setActiveVideo` (`style`-only `videoMutationObserver`, idle Settings menu pre-warm with retry), `attachUIToVideo` (container position save/restore), `handleEvent`, `handleTimeUpdate`, `setupObservers`, `_pruneDisconnectedMedia`, `handleMutation` (SPA href check + shadow-host prune) |
+| **L5826–6027** | Show/Hide, Menus, Fullscreen & Transform/Filters | `showUI`/`hideUI`, single-pass `toggleMenu`/`placeMenu` (zero multi-rebuild on Firefox Android), `handlePlayPauseClick` (`isSurrendered`), `onFullScreenChange`, `applyVideoTransform` (`90°/270°` Auto-Fit), `applyVideoFilters` |
+| **L6028–6298** | Raw 300% Booster, Profiles & Mono | `_syncLateAudioFx`, `_isCorsBlocked` (incl. `302` redirect taint check), `_syncAudioRouting` (clean FX bypass), `setupAudioBooster`, `setAudioProfile` (`voice`/`night`/`bass`), `toggleMonoAudio`, `updateVolume`, `toggleMute` |
+| **L6299–6544** | Toasts, Styles & Boot IIFE | `showToast`, `showSpeedToast`, `showAndMeasure`, `injectStyles`, `_getStyles` (zero `backdrop-filter` anywhere, 76–84% translucent menus, original Dewdrop crystal pill, transparent `.mvc-backdrop`, active-only `will-change`, `:focus-visible`, Light-DOM `(0,3,1)`, GPU-isolated `.mvc-speed-val`), `Symbol.for` boot guard & strict `_isExtApi` `__mvcCtrl` bridge (L6527–6544) |
 
 ---
 
@@ -98,7 +98,7 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 5. **CSS Isolation & Theme Integrity:** Keep Light-DOM `(0,3,1)` selector specificity (`.mvc-ui-wrap .mvc-panel`, `.mvc-menu.mvc-menu`). Preserve the original Dewdrop/Hydro/Prism crystal pill styling (`::before` specular rim + SVG icon shadow, auto-suppressed during `.mvc-sliding`). Never hardcode opaque colors in `.mvc-sliding` or `.mvc-speed-toast.snapped` that break light/gold themes (use `--mvc-snap-fg` / `--mvc-snap-bd` tokens; Ceramic defines light-mode overrides in `addon-themes.js`). Keep `:focus-visible` outlines visible on all menu inputs/sliders.
 6. **120Hz Glide Slider & Ultra-Light Android GPU Architecture (Verified on Real Android 10 / Firefox 163):**
    - **ZERO `backdrop-filter` anywhere** (`.mvc-panel`, `.mvc-menu`, and `.mvc-speed-toast`) — menus use translucent 76–84% glass gradients with `contain: layout style` and transparent `.mvc-backdrop` (6× faster Android menu open, zero WebRender blur stalls).
-   - **Pre-warmed GPU layers on pill & HUD (`59 FPS / 0` early drops):** Keep `will-change: opacity, transform` on `.mvc-ui-wrap` and `.mvc-speed-toast` so slide entry never triggers a first-frame compositor layer promotion stall.
+   - **Active-only `will-change` (`60 FPS` verified on Android 10):** Do NOT keep permanent `will-change` on idle `.mvc-ui-wrap` or hidden `.mvc-speed-toast`; promote `.mvc-ui-wrap.mvc-active-gpu` only during active speed slide / panel drag, and `.mvc-speed-toast.mvc-toast-on` only while visible.
    - **Zero background `PerformanceObserver` & `style`-only `videoMutationObserver`:** Never instantiate a persistent `PerformanceObserver` across tabs/iframes (scan `performance.getEntriesByType('resource')` strictly on-demand inside screenshot fallback); observe only `attributeFilter: ['style']` on `videoMutationObserver` (`videoResizeObserver` already handles size changes).
    - Keep `.mvc-speed-val` on its own isolated GPU layer (`contain: strict; transform: translateZ(0)`) and update digits via persistent `Text.data`.
    - Keep `.mvc-panel` static during slide (`0px` shift, pre-measured `offsetWidth`, box-shadow rim), `0ms`-start + `110ms`/`0.025×` live macrotask writes with `{ suppressPropagation: true }` + `110ms` settle + passive `touchmove` on Android.

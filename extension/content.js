@@ -4320,6 +4320,7 @@ class MobileVideoController {
       this.isTickingSlider = false; this.sliderData = { isSliding: false };
       this._lastSnappedFlag = false;
       this.ui.panel.classList.remove('mvc-sliding');
+      this.ui.wrap?.classList.remove('mvc-active-gpu');
       this.ui.speedBtn.style.width = '';
       this.ui.speedBtn.style.minWidth = '';
       this.ui.speedBtn.style.transform = ''; this.ui.speedBtn.classList.remove('snapped');
@@ -4363,6 +4364,7 @@ class MobileVideoController {
         this.ui.speedBtn.style.width = s.lockedWidth;
         this.ui.speedBtn.style.minWidth = s.lockedWidth;
         this.ui.panel.classList.add('mvc-sliding');
+        this.ui.wrap?.classList.add('mvc-active-gpu');
         const entryNow = performance.now();
         s.isSliding = true; s.dirty = true;
         s.lastRateWriteAt = 0; s.lastWrittenRate = s.startRate; s.lastShownRate = null;
@@ -4989,6 +4991,7 @@ class MobileVideoController {
         window.removeEventListener('pointercancel', onEnd);
         try { if (this.ui.panel.hasPointerCapture(pid)) this.ui.panel.releasePointerCapture(pid); } catch {}
         this.ui.panel.classList.remove('mvc-dragging');
+        this.ui.wrap?.classList.remove('mvc-active-gpu');
         if (this._abortDrag === abortDrag) this._abortDrag = null;
       };
       const abortDrag = () => {
@@ -5009,6 +5012,7 @@ class MobileVideoController {
           this.dragData.isDragging = true; this.mode = 'drag';
           if (this.anyMenuOpen()) this.hideAllMenus();
           this.ui.panel.classList.add('mvc-dragging');
+          this.ui.wrap?.classList.add('mvc-active-gpu');
           try { this.ui.panel.setPointerCapture(pid); } catch {}
           this.showUI(true); this.vibrate(6);
         }
@@ -6371,7 +6375,8 @@ div.mvc-fs-layer.mvc-fs-layer{position:fixed!important;inset:0!important;z-index
 .mvc-panel,.mvc-btn,.mvc-fine-btn,.mvc-speed-item,.mvc-custom-speed-btn,.mvc-skip-btn{user-select:none;-webkit-user-select:none}
 .mvc-btn-speed,.mvc-fine-btn,.mvc-speed-item,.mvc-skip-btn,.mvc-speed-toast,.mvc-tele-badge,.mvc-settings-value,.mvc-boost-pill,.mvc-step-inp{font-variant-numeric:tabular-nums}
 .mvc-ui-wrap :focus-visible,${M} :focus-visible{outline:2px solid var(--mvc-accent-hi)!important;outline-offset:2px}
-.mvc-ui-wrap{position:absolute;left:0;top:0;z-index:${z - 2};contain:layout style;display:none;opacity:0;pointer-events:auto!important;transition:opacity .32s cubic-bezier(.22,1,.36,1);will-change:opacity,transform}
+.mvc-ui-wrap{position:absolute;left:0;top:0;z-index:${z - 2};contain:layout style;display:none;opacity:0;pointer-events:auto!important;transition:opacity .32s cubic-bezier(.22,1,.36,1)}
+.mvc-ui-wrap.mvc-active-gpu{will-change:transform}
 .mvc-ui-wrap.mvc-audio-dock{position:fixed!important;left:0!important;top:0!important}
 ${P}{position:relative;overflow:hidden;display:flex;align-items:center;gap:var(--mvc-panel-gap);padding:var(--mvc-panel-pad);width:fit-content;box-sizing:border-box;border-radius:var(--mvc-r-pill);color:var(--mvc-text);cursor:grab;background:var(--mvc-panel-bg);border:var(--mvc-panel-rim);box-shadow:var(--mvc-panel-sh);touch-action:none!important;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;pointer-events:auto!important;transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease,border-color .18s ease}
 ${P}::before{content:"";contain:strict;position:absolute;inset:0;border-radius:inherit;padding:1px;opacity:var(--mvc-rim-op,1);background:var(--mvc-rim-grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;pointer-events:none}
@@ -6424,9 +6429,9 @@ ${M} button.mvc-skip-btn:active{transform:scale(.90);background:var(--mvc-ctrl-h
 .mvc-toast,.mvc-speed-toast{position:fixed;z-index:${z};pointer-events:none;border:var(--mvc-toast-rim);opacity:0;visibility:hidden}
 .mvc-toast{left:0;right:0;margin:0 auto;width:fit-content;bottom:82px;transform:translateY(8px) scale(.96);padding:8px 18px;border-radius:var(--mvc-r-pill);background:var(--mvc-toast-bg);box-shadow:0 10px 28px rgba(0,0,0,.38),inset 0 1px .6px rgba(255,255,255,.58);color:var(--mvc-text);font-size:13px;font-weight:650;max-width:88vw;text-align:center;text-shadow:var(--mvc-txt-sh);transition:opacity .24s ease,transform .24s cubic-bezier(.22,1,.36,1),visibility 0s linear .24s}
 .mvc-toast.mvc-toast-on{opacity:1;visibility:visible;transform:translateY(0) scale(1);transition-delay:0s}
-.mvc-speed-toast{contain:size layout style;width:136px;height:56px;display:flex;align-items:center;justify-content:center;padding:0;white-space:nowrap;line-height:1;left:50%;top:50%;transform:translate3d(-50%,-50%,0);will-change:opacity,transform;border-radius:28px;background:var(--mvc-hud-bg);border-color:rgba(255,255,255,.46);box-shadow:0 4px 10px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.52);color:var(--mvc-hud-fg);font-size:25px;font-weight:750;letter-spacing:-.02em;text-shadow:none;transition:opacity .18s ease,visibility 0s linear .18s}
+.mvc-speed-toast{contain:size layout style;width:136px;height:56px;display:flex;align-items:center;justify-content:center;padding:0;white-space:nowrap;line-height:1;left:50%;top:50%;transform:translate3d(-50%,-50%,0);border-radius:28px;background:var(--mvc-hud-bg);border-color:rgba(255,255,255,.46);box-shadow:0 4px 10px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.52);color:var(--mvc-hud-fg);font-size:25px;font-weight:750;letter-spacing:-.02em;text-shadow:none;transition:opacity .18s ease,visibility 0s linear .18s}
 .mvc-speed-val{display:flex;align-items:center;justify-content:center;width:100%;height:100%;contain:strict;transform:translateZ(0)}
-.mvc-speed-toast.mvc-toast-on{opacity:1;visibility:visible;transition-delay:0s}
+.mvc-speed-toast.mvc-toast-on{opacity:1;visibility:visible;will-change:opacity,transform;transition-delay:0s}
 .mvc-speed-toast.snapped{color:var(--mvc-snap-fg,#fef08a)!important;border-color:var(--mvc-snap-bd,rgba(254,240,138,.82))!important}
 .mvc-bento-menu{gap:7px}
 .mvc-head-row{display:flex;align-items:center;gap:6px}

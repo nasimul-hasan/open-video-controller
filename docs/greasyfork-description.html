@@ -190,7 +190,7 @@
   <summary><strong>🆕 What's New in v30.2.7 (Latest Release)</strong></summary>
   <ul>
     <li><strong>Ultra-Light Zero-Blur Menus (6× Faster Android Menu Opens):</strong> Removed heavy GPU <code>backdrop-filter: blur(20px)</code> from menus in favor of crisp translucent crystal-glass gradients (76–84%) and a fully transparent backdrop — while preserving the exact original <em>Crystal Dewdrop Pro</em> pill look across all 9 themes.</li>
-    <li><strong>Lower Idle CPU &amp; Zero-Hiccup 59 FPS Sliding:</strong> Removed persistent background <code>PerformanceObserver</code> (now scans resources strictly on-demand during screenshot fallback), narrowed active-video attribute observation to <code>style</code> only, and kept pre-warmed GPU layers on the pill &amp; speed HUD for zero first-frame drop during live speed sliding.</li>
+    <li><strong>Lower Idle CPU &amp; GPU Footprint (60 FPS Sliding):</strong> Removed persistent background <code>PerformanceObserver</code> (now scans resources strictly on-demand during screenshot fallback), restricted <code>will-change</code> GPU layer promotion strictly to active speed-slide / pill-drag gestures, and narrowed active-video attribute observation to <code>style</code> only.</li>
     <li><strong>Includes All v30.2.6 &amp; v30.2.5 Highlights:</strong> Ultra-light Quick Remote Popup + Dedicated Full-Tab Settings (Firefox Add-on), reliable Settings pre-warm retry, upstream VSC <code>v0.12.0</code> sync (<code>silentWrite</code> + <code>onUserSeek</code>), 38 Deep Audit security/reliability fixes, <kbd>Shift</kbd>+<kbd>O</kbd> Settings shortcut, <code>90°/270°</code> Auto-Fit Rotate, Sleep Timer <code>End</code> on looping videos, and JSON Backup/Restore.</li>
   </ul>
 </details>
