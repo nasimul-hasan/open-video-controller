@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Open Video Controller: Speed, \ud83d\udd0aBoost & Zoom",
-  "version": "30.2.5",
+  "version": "30.2.6",
   "author": "Nasimul Hasan Maruf",
   "description": "Liquid Glass HTML5 Video & Audio Controller: Smart Speed Arbitration, Glide Slider (0.1x-16x), Raw 300% Booster, Audio Profiles (Voice/Night/Bass/Mono), 1-Tap Screenshot, Frame Step, Per-Site Rules & Themes.",
   "icons": {
@@ -13,6 +13,10 @@
     "default_icon": "icon.svg",
     "default_title": "Open Video Controller Settings",
     "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   },
   "permissions": [
     "storage"

@@ -1,6 +1,6 @@
-# VSC Upstream Sync Map — Open Video Controller (Crystal Pro) v30.2.5
+# VSC Upstream Sync Map — Open Video Controller (Crystal Pro) v30.2.6
 
-- **OVC Baseline:** `v30.2.5` (`userscript/open-video-controller.user.js` / `extension/content.js`, **6,563 lines**, GPL-3.0)
+- **OVC Baseline:** `v30.2.6` (`userscript/open-video-controller.user.js` / `extension/content.js`, **6,568 lines**, GPL-3.0)
 - **Upstream Reference:** [`igrigorik/videospeed`](https://github.com/igrigorik/videospeed) **`v0.12.0`** (MIT License — Copyright (c) 2014 Ilya Grigorik; full MIT notice included in `LICENSE` and `content.js` L95–107)
 - **Sync Status:** **100% synced** with `v0.12.0` on pure speed arbitration (`silentWrite` + `onUserSeek`), intent classification, echo/loop protection, site heuristics, `<audio>` support, and visibility semantics — verified by a **10,000-step randomized differential test (0 unexpected divergences)** with **zero** `window.VSC` globals, **zero** `console.*` logging, and **zero** prototype/Shadow DOM/`history.pushState` monkey-patching.
 
@@ -8,7 +8,7 @@
 
 ## 1. Core Engine Module Mapping (`content.js` / Userscript)
 
-| Upstream VSC `v0.12.0` Module | OVC `v30.2.5` Location | Parity Level | Exact Key Symbols & Constants | Notes / OVC Adaptations |
+| Upstream VSC `v0.12.0` Module | OVC `v30.2.6` Location | Parity Level | Exact Key Symbols & Constants | Notes / OVC Adaptations |
 |---|---|---|---|---|
 | `src/core/arbiter.js` (TLA+ `SpeedArbiter.tla`) | `content.js` **L109–248** (`SpeedArbiter`) | **Verbatim logic port + hardening** | `MODES` (`NO_OPINION`, `HOLDING`, `REARMABLE`, `SUPPRESSED`), `EVENTS`, `RATE_CLASSES`, `EFFECTS`, `DEFAULT_MAX_FIGHT = 4`, `DEFAULT_REARM_BUDGET = 1`, `silentWrite()`, `loadState()`, `makeState()`, `step()` | Ported `v0.12.0` `silentWrite` (fight #2+ sets `silent: true` to prevent async site veto loops). OVC hardening: `isValidSpeed` guards `NaN`/`Infinity`, and `INIT_NOISE` preserves `temporaryOverride`. Wrapped in private IIFE (no `window.VSC`). |
 | `src/core/intent-classifier.js` | `content.js` **L250–577** (`IntentClassifier`) | **Verbatim logic port + hardening** | `VERDICTS` (`USER_INTENT`, `AUTONOMOUS`, `AMBIGUOUS`, `TEMPORARY_OVERRIDE`), `USER_GESTURE_WINDOW_MS = 300`, `CLICK_SEQUENCE_WINDOW_MS = 5000`, `NORMAL_RATE_EPSILON = 0.005`, `SEEK_RESET_WINDOW_MS = 1000`, `MEDIA_INIT_GRACE_MS = 2000`, `TEMPORARY_HOLD_RATE = 2.0`, `TEMPORARY_HOLD_RATE_EPSILON = 0.01`, `QUIET_CONTEXT_MS = 5000`, `LONG_PRESS_CLICK_MS = 400`, `LONG_PRESS_CLICK_GRACE_MS = 150`, `UNRESOLVED_BIND_MAX_AGE_MS = 5000`, `retractHandledKey()`, `hasActiveMousePointer()`, `releaseStuckMousePointers()` | OVC calls `retractHandledKey(e)` in `handleKeyDown` (**L4255, L4268, L4272, L4316**) restoring previous `lastInputAt`/`lastGestureAt`; guards own UI in `touchstart`/`pointermove`; tolerates `-25ms` Firefox RFP clock jitter; auto-prunes stale pointers >60s & stuck mouse pointers (`buttons === 0`). |
@@ -19,7 +19,7 @@
 
 ## 2. Site Handlers, Media Discovery & UX Parity Mapping
 
-| Upstream VSC `v0.12.0` Module | OVC `v30.2.5` Location | What Was Adopted |
+| Upstream VSC `v0.12.0` Module | OVC `v30.2.6` Location | What Was Adopted |
 |---|---|---|
 | `src/site-handlers/youtube-handler.js` | `content.js` **L73–76** (`SITES`), **L917** (`isYTHold` excludes `music.youtube.com`), **L1280** (`_shouldIgnoreMedia`), **L1897–1899** (`_isYouTubeHost`), **L4575–4579** (`getPreferredContainer`) | Exact domain matching (`_hostMatches`); ignores `.video-thumbnail` and `.ytp-ad-player-overlay`; supports `/embed/` `#player-controls`; preserves YouTube native 2× press-and-hold (`TEMPORARY_OVERRIDE`, excluded on `music.youtube.com`) and native Arrow/Space keys. |
 | `src/site-handlers/netflix-handler.js` + `scripts/netflix.js` | `content.js` **L1282** (`_shouldIgnoreMedia`), **L2113–2131** (`seekToTime`) | Ignores `.preview-video` and `.billboard-row`; seeks via Netflix internal `videoPlayer.seek(ms)` API when accessible without injecting external page scripts. |

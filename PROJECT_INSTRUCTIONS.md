@@ -1,10 +1,10 @@
-# Open Video Controller (Crystal Pro) — Project Instructions, Map & Handover (`v30.2.5`)
+# Open Video Controller (Crystal Pro) — Project Instructions, Map & Handover (`v30.2.6`)
 
 ## 1. Project Identity
 - **Project Name:** Open Video Controller (Crystal Pro): Speed, 300% Booster, Zoom [Mobile & PC]
 - **Author:** Nasimul Hasan Maruf (`nh.nasimul@gmail.com`)
 - **License:** GPL-3.0 (VSC pure arbitration modules ported under MIT — see `LICENSE` & `VSC_UPSTREAM_SYNC_MAP.md`)
-- **Current Stable Baseline:** **`v30.2.5`** (Full Deep Audit hardening + VSC `v0.12.0` sync + Firefox Android instant Settings menu — verified across Node.js 10k differential test + Chromium & Firefox Playwright suites)
+- **Current Stable Baseline:** **`v30.2.6`** (Full-Tab Settings page via `options_ui` + `↗` popup button, faster popup first-paint & deferred hidden tabs, reliable Settings pre-warm retry after YouTube/FB video swaps, plus full Deep Audit hardening & VSC `v0.12.0` sync)
 - **GreasyFork Listing:** https://greasyfork.org/en/scripts/547797/
 - **Firefox Add-on (AMO):** https://addons.mozilla.org/firefox/addon/open_video_controller/
 - **Firefox Extension ID:** `{199632b5-8dd2-4205-899d-0b1f5ad03239}` (`strict_min_version: 128.0` for Desktop & Android, `permissions: ["storage"]` only, `data_collection_permissions.required: ["none"]`)
@@ -14,11 +14,11 @@
 
 ## 2. Communication & Workflow Rules
 - **Language:** Always explain everything to the author in **simple, friendly Bengali** (the author is not a coder — avoid heavy technical jargon).
-- **Safe Versioning:** Never overwrite stable backups without bumping the version cleanly (`30.2.5` → `30.2.6` / `30.3.0`).
+- **Safe Versioning:** Never overwrite stable backups without bumping the version cleanly (`30.2.6` → `30.2.7` / `30.3.0`).
 - **Verification Before Release:** Before calling any release ready, always run:
   1. `./scripts/build-addon.sh` (`node --check` on all JS files, forbidden-API static audit, `manifest.json` check, 3-way SHA-256 parity check `userscript === extension/content.js === dist/zip/content.js`)
   2. Node.js differential test vs upstream VSC `v0.12.0` + pure-logic unit tests
-  3. Automated Chromium + Firefox Playwright suites (security, features, popup UI, 120Hz glide slider `0px` shift, GPU isolation)
+  3. Automated Chromium + Firefox Playwright suites (security, features, popup + full-tab UI, 120Hz glide slider `0px` shift, GPU isolation)
 - **GitHub Publishing:** **NEVER push to GitHub without explicit user permission.** When asked, commit cleanly and push via the connected GitHub plugin.
 
 ---
@@ -28,7 +28,7 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 
 | Task Type in OVC | Skill(s) to Load | What to SKIP (Saves Tokens!) |
 |---|---|---|
-| **Any OVC task (first orientation)** | `ovc-crystal-pro` *(saved project skill — optional if you already read this file)* | Do not re-read full 6,563-line `content.js`; jump straight to line ranges in §4. |
+| **Any OVC task (first orientation)** | `ovc-crystal-pro` *(saved project skill — optional if you already read this file)* | Do not re-read full 6,568-line `content.js`; jump straight to line ranges in §4. |
 | **Bug fix, slider lag/jank, Reels/Shorts, VSC arbitration, audio boost, site fix** | `systematic-debugging` *(only if root cause is unclear)* + `verification-before-completion` *(before final claim)* | **Skip ALL UI/design/typography/color/React skills.** |
 | **Theme colors, Ceramic light mode, contrast tweaks** | `better-colors` ONLY | Skip `visual-design-foundations` & `frontend-design` (redundant overlap). |
 | **Pill / menu / popup layout, spacing, or border/shadow polish** | `better-ui` **OR** `better-layout` (pick ONE) | Skip `responsive-design` (unless popup breakpoints change) and skip `web-app-development`. |
@@ -42,25 +42,26 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 
 ---
 
-## 4. Complete Project & Codebase Architecture Map (`v30.2.5`)
+## 4. Complete Project & Codebase Architecture Map (`v30.2.6`)
 
 ### A. Core Project Files
-1. `userscript/open-video-controller.user.js` — Single-file Production Userscript (**6,563 lines**, byte-identical to `extension/content.js`).
-2. `dist/open-video-controller-30.2.5.zip` (built from `extension/`):
-   - `manifest.json` (MV3, `v30.2.5`, `permissions: ["storage"]`, Gecko ID `{199632b5-8dd2-4205-899d-0b1f5ad03239}`, loads `content.js` → `addon-tail.js` → `addon-themes.js` at `document_start`, `all_frames: true`)
-   - `content.js` (**6,563 lines** — **100% byte-identical** to the Userscript)
-   - `addon-tail.js` (**1,082 lines** — MV3 `storage.local` cross-tab sync with `pendingSync` slide-safe retry, hostname-only per-site rules compiler + SPA refresh, global power toggle, `mvc_site_speeds` & `mvc_site_volumes` LRU-200, custom modifier chords incl. `Shift+O` & `Shift+symbol`, exclusive shortcuts mode, deferred greeting toast for Android speed, popup live-deck bridge, boost-safe volume sync)
+1. `userscript/open-video-controller.user.js` — Single-file Production Userscript (**6,568 lines**, byte-identical to `extension/content.js`).
+2. `dist/open-video-controller-30.2.6.zip` (built from `extension/`):
+   - `manifest.json` (MV3, `v30.2.6`, `permissions: ["storage"]`, `options_ui: options.html (open_in_tab: true)`, Gecko ID `{199632b5-8dd2-4205-899d-0b1f5ad03239}`, loads `content.js` → `addon-tail.js` → `addon-themes.js` at `document_start`, `all_frames: true`)
+   - `content.js` (**6,568 lines** — **100% byte-identical** to the Userscript)
+   - `addon-tail.js` (**1,081 lines** — MV3 `storage.local` cross-tab sync with `pendingSync` slide-safe retry, hostname-only per-site rules compiler + SPA refresh, global power toggle, `mvc_site_speeds` & `mvc_site_volumes` LRU-200, custom modifier chords incl. `Shift+O` & `Shift+symbol`, exclusive shortcuts mode, deferred greeting toast for Android speed, popup live-deck bridge, boost-safe volume sync)
    - `addon-themes.js` (**330 lines** — 9 themes: `dewdrop` default, `hydro`, `prism`, `vision`, `obsidian`, `ceramic`, `cinema`, `aurora`, `classic`; 3 dock sizes; skip icon modes; balanced brace-depth domain-scoped Custom CSS injector)
-   - `popup.html` (**989 lines**) & `popup.js` (**990 lines**) — Add-on toolbar popup with 1-Tap Current Site Bar (`Disable` / `Rule Off` / `Pin`), Live Speed Deck, 4 ARIA tabs (`Style`, `Sites`, `Config`, `Keys`), clamped numeric/array configs, `Shift+symbol` chord recorder, and full JSON Backup/Restore (incl. Volume, Transform & Filters)
+   - `popup.html` (**269 lines**) & `popup.js` (**271 lines**) — Ultra-light uBlock-Origin-style Quick Remote popup (reads only 3 storage keys: Power Switch, 1-Tap Current Site Bar with `addonEnabled` guard & `.ok` Pin highlight, Live Speed Deck, `⚙️ Open Full Settings` launcher with 4 tab quick-jump buttons, coarse-pointer Android full-width fit, and Developer Footer)
+   - `options.html` (**980 lines**) & `options.js` (**1,116 lines**) — Dedicated Full-Tab Settings Dashboard (`Add-on Details → Settings` or popup launcher, responsive `max-width: 640px`, floating bottom toast, deferred hidden-tab hydration + CSS containment, 4 full-ARIA `tablist`/`tabpanel` tabs: `Style`, `Sites` with `Enter`-to-add & `Saved Site Memory` 1-tap clear, `Config` with auto-save & hardened JSON Backup/Restore, `Keys` with auto-save `Shift+symbol` chord recorder, and Developer Footer)
    - `icon.svg` (**69 lines**) — Vector app icon
 3. `PROJECT_INSTRUCTIONS.md` — This handover guide, architecture map, invariants & skill router.
-4. `VSC_UPSTREAM_SYNC_MAP.md` — Exact line-by-line mapping between upstream `igrigorik/videospeed` (`v0.12.0`) and OVC (`v30.2.5`).
+4. `VSC_UPSTREAM_SYNC_MAP.md` — Exact line-by-line mapping between upstream `igrigorik/videospeed` (`v0.12.0`) and OVC (`v30.2.6`).
 5. `docs/greasyfork-description.html` — Ready-to-paste GreasyFork HTML description for script `#547797`.
 
-### B. Internal Code Map of `content.js` / Userscript (`v30.2.5` — Jump Straight to Lines!)
+### B. Internal Code Map of `content.js` / Userscript (`v30.2.6` — Jump Straight to Lines!)
 | Line Range | Section / Class | Responsibility |
 |---|---|---|
-| **L1–107** | Header, `C`, `SITES`, `ICONS`, MIT Notice | Userscript metadata (`@version 30.2.5`, `@match file:///*`, fixed SVG icon stops), constants (`C`), site selectors, SVG icons, VSC MIT notice |
+| **L1–107** | Header, `C`, `SITES`, `ICONS`, MIT Notice | Userscript metadata (`@version 30.2.6`, `@match file:///*`, fixed SVG icon stops), constants (`C`), site selectors, SVG icons, VSC MIT notice |
 | **L109–248** | `SpeedArbiter` | TLA+-verified pure state machine (VSC `v0.12.0`: `silentWrite`, `isValidSpeed`, `INIT_NOISE` preserves `temporaryOverride`) |
 | **L250–577** | `IntentClassifier` | Classifies external `ratechange` (`USER_INTENT`, `AUTONOMOUS`, `AMBIGUOUS`, `TEMPORARY_OVERRIDE`), `retractHandledKey` prev-timestamp restore, stuck mouse pointer release, `-25ms` RFP clock jitter tolerance |
 | **L579–882** | `SpeedArbitration` | `WeakMap` `echoTransactions` + `clearEchoTransaction`, reactive loop-breaker, `onUserSeek` (VSC `v0.12.0`), `isSurrendered` (covers `REARMABLE` + `SUPPRESSED`), `strongUserIntent` beats `releasePending`, uniform `[0.1, 16]` bounds |
@@ -83,7 +84,7 @@ Do **NOT** bulk-load skills at the start of a chat. Read this table first and ca
 
 ## 5. Single-Source-of-Truth Rule (CRITICAL)
 - The **Userscript** (`userscript/open-video-controller.user.js`) and the **Firefox Add-on's `extension/content.js`** MUST ALWAYS remain **100% byte-for-byte identical**.
-- Add-on-only features (popup bridge, `storage.local` cross-tab sync, per-site rules, themes, live config overrides) belong strictly inside `addon-tail.js`, `addon-themes.js`, `popup.html`, and `popup.js`.
+- Add-on-only features (popup bridge, `storage.local` cross-tab sync, per-site rules, themes, live config overrides, full-tab settings) belong strictly inside `addon-tail.js`, `addon-themes.js`, `popup.html`, `popup.js`, `options.html`, and `options.js`.
 - `content.js` exposes `ctrl._C = C` and `window.__mvcCtrl = ctrl` ONLY when `_isExtApi` confirms a real WebExtension environment (`runtime.id`, `runtime.getURL`, `storage.local.get/set`, `storage.onChanged.addListener`).
 - `C.HOLD_MS`, `C.DRAG_PX * C.DRAG_PX`, and `C.CORNER_SNAP_DIST * C.CORNER_SNAP_DIST` must always be read live from `C` so `addon-tail.js` stays minimal.
 
@@ -116,14 +117,16 @@ open-video-controller/
 ├── PROJECT_INSTRUCTIONS.md                  # This handover guide & project map
 ├── VSC_UPSTREAM_SYNC_MAP.md                 # Upstream VSC v0.12.0 parity map
 ├── userscript/
-│   └── open-video-controller.user.js        # Main GreasyFork userscript (v30.2.5)
+│   └── open-video-controller.user.js        # Main GreasyFork userscript (v30.2.6)
 ├── extension/                               # Firefox MV3 Add-on source
 │   ├── manifest.json
 │   ├── content.js                           # Exact byte-for-byte copy of userscript
 │   ├── addon-tail.js
 │   ├── addon-themes.js
-│   ├── popup.html
+│   ├── popup.html                           # Ultra-light Quick Remote popup
 │   ├── popup.js
+│   ├── options.html                         # Dedicated Full-Tab Settings Dashboard
+│   ├── options.js
 │   └── icon.svg
 ├── docs/
 │   └── greasyfork-description.html          # GreasyFork HTML description (#547797)

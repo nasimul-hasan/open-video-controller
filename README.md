@@ -1,4 +1,4 @@
-# 💎 Open Video Controller (Crystal Pro) — v30.2.5
+# 💎 Open Video Controller (Crystal Pro) — v30.2.6
 
 [![GitHub Release](https://img.shields.io/github/v/release/nasimul-hasan/open-video-controller?label=Release&color=38bdf8&style=flat-square)](https://github.com/nasimul-hasan/open-video-controller/releases)
 [![Firefox AMO Users](https://img.shields.io/amo/users/open_video_controller?label=Firefox%20AMO%20Users&logo=firefox-browser&logoColor=white&color=ff7139&style=flat-square)](https://addons.mozilla.org/firefox/addon/open_video_controller/)
@@ -25,9 +25,9 @@
       <sub><strong>Crystal Dewdrop Pro UI</strong> — Floating Liquid Glass pill + 3-Tab Bento Settings (A–B Loop, Time Markers, 300% Booster, Audio Profiles &amp; Live ETA)</sub>
     </td>
     <td width="34%" valign="top" align="center">
-      <img src="docs/screenshots/addon-popup.png" alt="Firefox Add-on Popup with 1-Tap Site Bar, Live Speed Deck and 9 Themes" width="100%" />
+      <img src="docs/screenshots/addon-popup.png" alt="Firefox Add-on Quick Remote Popup and Full-Tab Settings" width="100%" />
       <br />
-      <sub><strong>Firefox Add-on Popup</strong> — 1-Tap Site Bar, Live Speed Deck, 9 Liquid Glass Themes &amp; Dock Finish</sub>
+      <sub><strong>Firefox Add-on UI</strong> — 1-Tap Site Bar, Live Speed Deck, 9 Liquid Glass Themes &amp; Full-Tab Settings Dashboard</sub>
     </td>
   </tr>
 </table>
@@ -38,7 +38,7 @@
 
 - **🧠 Smart Speed Arbitration (TLA+-Verified VSC v0.12.0 Engine):** Stops sites, ads, and seek events from silently resetting your playback speed (`silentWrite` stops async veto loops; `onUserSeek` prevents false surrender during fast skipping), cleanly adopts manual native player speed changes, and preserves YouTube's native `2×` press-and-hold without fighting.
 - **⚡ 120Hz GPU-Isolated Glide Speed Slider (`0.10× – 16.00×`):** Instant live audio feedback while sliding, magnetic snap points, zero pill repaint or layout shift mid-slide, and passive touch handling on Android Firefox/Chrome.
-- **🧊 Crystal Dewdrop Pro UI + Instant Android Settings + 9 Add-on Themes & 1-Tap Site Bar:** Rimless liquid-glass floating pill with auto-fade, single-pass idle-prewarmed Bento Settings menu (instant open on Firefox Android), Fullscreen / Shadow DOM / `<dialog>` / `srcdoc` iframe / Dark Reader precision, plus a compact **2-column theme grid**, **1-Tap Current Site Bar** (`Disable` / `Rule Off` / `Pin Speed` with zero extra permissions), **3 dock sizes**, **Per-Site Rules**, **Per-Site Speed & Optional Per-Site Volume Memory**, **Custom CSS**, **Custom Modifier Shortcuts**, **Live Speed Deck**, and full **JSON Backup/Restore** (including Volume, Transform & Color Filters) in the Firefox Add-on.
+- **🧊 Crystal Dewdrop Pro UI + Quick Remote Popup & Full-Tab Settings:** Rimless liquid-glass floating pill with auto-fade, single-pass idle-prewarmed Bento Settings menu (with auto-retry pre-warm on YouTube/Facebook), Fullscreen / Shadow DOM / `<dialog>` / `srcdoc` iframe / Dark Reader precision, plus an **ultra-light Quick Remote Popup** (`⏻ ON/OFF`, **1-Tap Current Site Bar**, **Live Speed Deck**, and 1-tap section jumpers) paired with a dedicated **Full-Tab Settings Dashboard** (`Add-on Details → Settings` — zero extra permissions, 9 Liquid Glass Themes, 3 dock sizes, Per-Site Rules, `Saved Site Memory` 1-tap clear, auto-saving Config & Modifier Shortcuts, Custom CSS, and hardened JSON Backup/Restore).
 - **📱 Physics Reels & Shorts Engine:** Tracks YouTube Shorts, Facebook Reels, Instagram, X/Twitter, and Reddit feeds smoothly without blocking native vertical swipes.
 - **🎧 0ms Zero-Spike Headphone Safety + Raw 300% Booster + Audio Profiles & Mono:** Instant volume guard prevents sudden 100% volume blasts on video switches (while respecting site mute and keyboard volume); raw un-limited **300% WebAudio Booster** (no squashing limiter), session-only **Audio Profiles** (`Voice Clarity`, `Night Mode` dynamic compressor, `Bass Boost`), **Stereo → Mono** downmix, CORS & `302` redirect-taint safety, clean bypass on site disable, and full **HTML5 `<audio>`** player support.
 - **📸 1-Tap Screenshot, Frame-by-Frame Step, Smart Rotate, A–B Loop & Sleep Timer (`End`):** 1-tap PNG video screenshot (`Shift+S`) preserving rotation/mirror/color filters *(note: DRM streams and certain hardware-locked Android Gecko MSE/SABR streams block frame readback at the browser level)*, `−1f / +1f` frame stepping (`,` / `.`), `50%–300%` Zoom, `90°/270°` Auto-Fit Rotate, Mirror Flip, 1-tap Color Grades + fine filters, Time Markers (`;` / `'`), precision rAF A–B Loop with instant jump, Live ETA, PiP, and a Sleep Timer with live countdown & **End of Video** mode (works on looping Shorts/Reels too).
@@ -83,12 +83,14 @@ open-video-controller/
 │   ├── content.js                           # Exact byte-for-byte copy of userscript
 │   ├── addon-tail.js                        # Cross-tab storage sync, site rules, shortcuts, popup bridge
 │   ├── addon-themes.js                      # 9 Liquid Glass themes, dock sizes, custom CSS
-│   ├── popup.html
+│   ├── popup.html                           # Ultra-light Quick Remote popup (Power, Site Bar, Speed Deck)
 │   ├── popup.js
+│   ├── options.html                         # Full-Tab Settings Dashboard (Style, Sites, Config, Keys)
+│   ├── options.js
 │   └── icon.svg
 ├── docs/
 │   ├── greasyfork-description.html          # GreasyFork HTML description (#547797)
-│   └── screenshots/                         # Real v30.2.5 UI & Add-on Popup screenshots
+│   └── screenshots/                         # Real UI & Add-on screenshots
 └── scripts/
     └── build-addon.sh                       # Syncs content.js, runs static audit & builds release zip
 ```

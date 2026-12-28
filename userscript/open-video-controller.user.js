@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Open Video Controller (Crystal Pro): Speed, 300% Booster, Zoom [Mobile & PC]
 // @namespace    https://github.com/nasimul-hasan/open-video-controller
-// @version      30.2.5
+// @version      30.2.6
 // @author       Nasimul Hasan Maruf
 // @description  Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC: TLA+-Verified Smart Speed Arbitration (VSC v0.12.0), Physics Reels Engine, 120Hz Glide Speed Slider (0.1x-16x), Raw 300% Audio Booster, Audio Profiles (Voice/Night/Bass) & Mono, 1-Tap Snapshot, Frame Step, Precise A-B Loop, Time Markers, Sleep Timer (incl. End of Video), Auto-Fit Rotate/Zoom, Color Grades, Live ETA, PiP & Shortcuts.
 // @homepageURL  https://github.com/nasimul-hasan/open-video-controller
@@ -5451,8 +5451,13 @@ class MobileVideoController {
       if (!this.ui.settingsMenu && !this._menuPrewarmScheduled) {
         this._menuPrewarmScheduled = true;
         const warm = () => {
-          if (!this.ui.settingsMenu && this.activeVideo && this.mode === 'idle' && !this._siteDisabled) {
+          this._menuPrewarmScheduled = false;
+          if (this.ui.settingsMenu || this._siteDisabled) return;
+          if (this.activeVideo && this.mode === 'idle' && !document.hidden) {
             this.ensureSettingsMenu();
+          } else if (this.activeVideo && (this._prewarmTries = (this._prewarmTries || 0) + 1) <= 3) {
+            this._menuPrewarmScheduled = true;
+            this.timers.prewarmMenu = setTimeout(warm, 900);
           }
         };
         if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1400 });

@@ -1,4 +1,4 @@
-<h2>💎 Open Video Controller (Crystal Pro) — v30.2.5</h2>
+<h2>💎 Open Video Controller (Crystal Pro) — v30.2.6</h2>
 <p>
   <strong>Ultra-light Liquid Glass HTML5 Video &amp; Audio Controller for Mobile &amp; PC.</strong><br>
   Engineered from the ground up for <strong>Firefox for Android</strong>, <strong>Chrome / Edge / Brave</strong>, and <strong>Desktop Browsers</strong> — bringing silky one-thumb touch gestures, a <strong>TLA+-Verified Smart Speed Arbitration Engine (VSC v0.12.0)</strong>, a <strong>120Hz GPU-Isolated Glide Speed Slider (0.10x–16.00x)</strong> with instant live audio feedback, <strong>Raw 300% WebAudio Booster</strong>, <strong>Audio Profiles (Voice Clarity / Night Mode / Bass Boost) &amp; Mono</strong>, <strong>Zero-Spike Ear Protection</strong>, <strong>1-Tap PNG Video Screenshot</strong>, <strong>Frame-by-Frame Step</strong>, <strong>HTML5 &lt;audio&gt; Support</strong>, <strong>Time Markers</strong>, <strong>Zoom / Auto-Fit Rotate / Mirror</strong>, <strong>Color Grades</strong>, <strong>A–B Loop</strong>, and a <strong>Screen-Off Sleep Timer (with End-of-Video mode)</strong> to virtually every HTML5 media player on the web.
@@ -187,13 +187,11 @@
 </ul>
 
 <details>
-  <summary><strong>🆕 What's New in v30.2.5 (Latest Release)</strong></summary>
+  <summary><strong>🆕 What's New in v30.2.6 (Latest Release)</strong></summary>
   <ul>
-    <li><strong>Instant Settings Menu on Firefox Android:</strong> Pre-warms Settings UI on idle, eliminates multi-pass Gecko frame-tree rebuilds on open, and defers greeting calendar lookup until after paint.</li>
-    <li><strong>Deep Audit Security &amp; Reliability Fixes (38 Fixes):</strong> Hardened boot guard &amp; WebExtension bridge (blocks host-page kill switches and spoofing), fixed <code>90°/270°</code> Auto-Fit Rotate pill anchoring, fixed Sleep Timer <code>End</code> mode on looping Shorts/Reels, multi-video fade/pause, and site-disable cleanup (audio bypass + sleep cancel + lazy <code>PerformanceObserver</code>).</li>
-    <li><strong>Upstream VSC v0.12.0 Arbitration Sync:</strong> Ported <code>silentWrite</code> (stops async site veto loops) and <code>onUserSeek</code> (prevents false speed surrender during rapid skipping), plus <code>REARMABLE</code> pause preservation and Firefox RFP clock-jitter tolerance.</li>
-    <li><strong>Keyboard &amp; Accessibility Upgrade:</strong> Added <kbd>Shift</kbd>+<kbd>O</kbd> Settings shortcut, fixed <code>Shift+symbol</code> chord recording in Add-on popup, fixed <code>Tab</code> navigation, ARIA tabs/switches/live toasts, and visible <code>:focus-visible</code> rings on menu sliders and inputs.</li>
-    <li><strong>Media, Iframe &amp; CORS Hardening:</strong> Exact domain-boundary matching for site rules, same-origin <code>302</code> CDN redirect CORS detection, <code>srcdoc</code> iframe pill alignment, nested Shadow DOM input protection, and full JSON Backup/Restore including Volume, Transform &amp; Color Filters.</li>
+    <li><strong>Ultra-Light Quick Remote Popup + Dedicated Full-Tab Settings (Firefox Add-on, Zero Extra Permissions):</strong> Split into a 4× lighter toolbar popup (Power, 1-Tap Current Site Bar, Live Speed Deck &amp; 1-tap quick-jump buttons) and a dedicated full-tab <strong>Settings</strong> page (<code>Manage Extensions → OVC → Settings</code> / <code>about:addons</code>) housing Themes, Per-Site Rules, Config, Custom CSS, Shortcuts, and JSON Backup/Restore.</li>
+    <li><strong>Faster First Paint &amp; Reliable Settings Pre-Warm:</strong> Popup reads only 3 storage keys; full Settings page uses deferred hidden-tab hydration &amp; CSS containment; fixed in-page Settings menu idle pre-warm so it automatically retries after YouTube/Facebook initial video swaps.</li>
+    <li><strong>Includes All v30.2.5 Highlights:</strong> Upstream VSC <code>v0.12.0</code> sync (<code>silentWrite</code> + <code>onUserSeek</code>), 38 Deep Audit security/reliability fixes, <kbd>Shift</kbd>+<kbd>O</kbd> Settings shortcut, <code>90°/270°</code> Auto-Fit Rotate anchoring, Sleep Timer <code>End</code> on looping videos, and full JSON Backup/Restore.</li>
   </ul>
 </details>
 
