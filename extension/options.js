@@ -1,7 +1,11 @@
 (function () {
   'use strict';
 
-  const extApi = (typeof browser !== 'undefined' && browser.storage) ? browser : chrome;
+  const extApi = globalThis.browser ?? globalThis.chrome;
+  const storeApi = extApi?.storage?.local;
+  const APP_VER = (() => {
+    try { return extApi?.runtime?.getManifest?.()?.version || '30.2.8'; } catch { return '30.2.8'; }
+  })();
 
   const DEFAULT_CONFIG = {
     MIN_VIDEO_AREA: 19600,
@@ -15,21 +19,16 @@
     LONG_PRESS_DURATION_MS: 280,
     LONG_PRESS_VIBRATE_MS: 12,
     DRAG_THRESHOLD: 7,
-    SLIDER_SENSITIVITY: 0.0045,
-    SLIDER_POWER: 1.12,
-    SNAP_THRESHOLD: 0.07,
-    SNAP_STRENGTH: 0.85,
-    DEFAULT_SPEEDS: [0.5, 0.75, 1.25, 1.5, 1.75, 2, 2.5, 3, 4],
+    DEFAULT_SPEEDS: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 2.75, 3, 3.5, 4],
     DEFAULT_SKIP_DURATIONS: [5, 10, 15, 30, 60],
-    DEFAULT_SLEEPS: [15, 30, 60],
-    DEFAULT_SNAP_POINTS: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4],
-    SPEED_TOAST_FADE_DELAY: 600,
+    DEFAULT_SLEEPS: [15, 30, 45, 60],
     MUTATION_DEBOUNCE_MS: 250,
     STORAGE_DEBOUNCE_MS: 250,
     VISIBILITY_GUARDIAN_DELAY: 200
   };
 
-  const ARRAY_KEYS = ['DEFAULT_SPEEDS', 'DEFAULT_SKIP_DURATIONS', 'DEFAULT_SLEEPS', 'DEFAULT_SNAP_POINTS'];
+  const ARRAY_KEYS = new Set(['DEFAULT_SPEEDS', 'DEFAULT_SKIP_DURATIONS', 'DEFAULT_SLEEPS']);
+  const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
   const CONFIG_BOUNDS = {
     MIN_VIDEO_AREA: [100, 1000000],
@@ -43,11 +42,6 @@
     LONG_PRESS_DURATION_MS: [100, 2000],
     LONG_PRESS_VIBRATE_MS: [0, 100],
     DRAG_THRESHOLD: [2, 50],
-    SLIDER_SENSITIVITY: [0.0005, 0.05],
-    SLIDER_POWER: [0.5, 3],
-    SNAP_THRESHOLD: [0, 0.25],
-    SNAP_STRENGTH: [0, 1],
-    SPEED_TOAST_FADE_DELAY: [100, 5000],
     MUTATION_DEBOUNCE_MS: [50, 2000],
     STORAGE_DEBOUNCE_MS: [50, 2000],
     VISIBILITY_GUARDIAN_DELAY: [50, 2000]
@@ -56,8 +50,7 @@
   const ARRAY_BOUNDS = {
     DEFAULT_SPEEDS: [0.1, 16],
     DEFAULT_SKIP_DURATIONS: [1, 600],
-    DEFAULT_SLEEPS: [1, 600],
-    DEFAULT_SNAP_POINTS: [0.1, 16]
+    DEFAULT_SLEEPS: [1, 600]
   };
 
   const DEFAULT_KEYS = {
@@ -102,17 +95,23 @@
     preferredSpeed: 1.8
   };
 
-  let currentStyle = Object.assign({}, DEFAULT_STYLE);
+  const cloneDefaultRules = () => (typeof structuredClone === 'function'
+    ? structuredClone(DEFAULT_SITE_RULES)
+    : DEFAULT_SITE_RULES.map(r => ({ ...r })));
+
+  let currentStyle = { ...DEFAULT_STYLE };
   let addonEnabled = true;
   let exclusiveKeys = false;
   let speedScope = 'site';
   let volScope = 'global';
   let activeSite = null;
-  let siteRules = DEFAULT_SITE_RULES.map(r => Object.assign({}, r));
-  let coreState = Object.assign({}, DEFAULT_CORE);
+  let siteRules = cloneDefaultRules();
+  let coreState = { ...DEFAULT_CORE };
   let savedSpeedCount = 0;
   let savedVolCount = 0;
+  let savedCustomCss = '';
 
+  const tabsBar = document.querySelector('.tabs');
   const tabStyleBtn = document.getElementById('tabStyleBtn');
   const tabSitesBtn = document.getElementById('tabSitesBtn');
   const tabConfigBtn = document.getElementById('tabConfigBtn');
@@ -122,6 +121,12 @@
   const secConfig = document.getElementById('secConfig');
   const secKeys = document.getElementById('secKeys');
   const statusMsg = document.getElementById('statusMsg');
+  const confirmDialog = document.getElementById('confirmDialog');
+  const confirmTitle = document.getElementById('confirmTitle');
+  const confirmDesc = document.getElementById('confirmDesc');
+  const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+  const confirmOkBtn = document.getElementById('confirmOkBtn');
+  const versionBadge = document.getElementById('versionBadge');
   const disableArrowsBtn = document.getElementById('disableArrowsBtn');
   const powerToggleBtn = document.getElementById('powerToggleBtn');
   const currentSiteBar = document.getElementById('currentSiteBar');
@@ -130,6 +135,7 @@
   const curSiteToggleBtn = document.getElementById('curSiteToggleBtn');
   const curSitePinBtn = document.getElementById('curSitePinBtn');
   const customCssInput = document.getElementById('customCssInput');
+  const addRuleForm = document.getElementById('addRuleForm');
   const newRulePattern = document.getElementById('newRulePattern');
   const newRuleMode = document.getElementById('newRuleMode');
   const newRuleSpeed = document.getElementById('newRuleSpeed');
@@ -138,34 +144,66 @@
   const clearSiteMemoryBtn = document.getElementById('clearSiteMemoryBtn');
   const swExclusive = document.getElementById('sw_exclusiveKeys');
 
+  if (versionBadge) versionBadge.textContent = `v${APP_VER}`;
+
   let statusTimer = null;
   const showStatus = (text, isErr = false) => {
     if (!statusMsg) return;
     clearTimeout(statusTimer);
-    statusMsg.style.color = isErr ? '#fda4af' : '#4ade80';
-    statusMsg.style.borderColor = isErr ? 'rgba(251, 113, 133, 0.5)' : 'rgba(74, 222, 128, 0.45)';
+    statusMsg.classList.toggle('err', Boolean(isErr));
+    if (typeof statusMsg.showPopover === 'function') {
+      try { if (!statusMsg.matches(':popover-open')) statusMsg.showPopover(); } catch {}
+    }
     statusMsg.textContent = text;
     statusMsg.classList.add('show');
     statusTimer = setTimeout(() => {
       statusMsg.classList.remove('show');
+      if (typeof statusMsg.hidePopover === 'function') {
+        try { if (statusMsg.matches(':popover-open')) statusMsg.hidePopover(); } catch {}
+      }
       statusMsg.textContent = '';
     }, 2400);
   };
 
-  const storageGet = (keys, cb) => {
-    if (typeof browser !== 'undefined' && browser.storage?.local) {
-      browser.storage.local.get(keys).then(cb).catch(() => cb({}));
-    } else {
-      extApi.storage.local.get(keys, cb);
+  let pendingConfirmResolve = null;
+  const confirmAction = ({ title, desc, confirmLabel = 'Confirm', tone = 'danger' }) => {
+    if (!confirmDialog || typeof confirmDialog.showModal !== 'function') return Promise.resolve(true);
+    if (confirmDialog.open) confirmDialog.close('cancel');
+    if (confirmTitle) confirmTitle.textContent = title;
+    if (confirmDesc) confirmDesc.textContent = desc;
+    if (confirmOkBtn) {
+      confirmOkBtn.textContent = confirmLabel;
+      confirmOkBtn.className = 'btn ' + (tone === 'warn' ? 'btn-warn' : 'btn-danger');
     }
+    return new Promise(resolve => {
+      pendingConfirmResolve = resolve;
+      confirmDialog.returnValue = '';
+      confirmDialog.showModal();
+      confirmCancelBtn?.focus();
+    });
+  };
+  confirmDialog?.addEventListener('close', () => {
+    const res = pendingConfirmResolve;
+    pendingConfirmResolve = null;
+    if (res) res(confirmDialog.returnValue === 'confirm');
+  });
+  confirmDialog?.addEventListener('click', e => {
+    if (e.target === confirmDialog) confirmDialog.close('cancel');
+  });
+
+  const storageGet = async keys => {
+    if (!storeApi?.get) return {};
+    try { return (await storeApi.get(keys)) || {}; } catch { return {}; }
   };
 
-  const storageSet = (obj, cb) => {
-    if (typeof browser !== 'undefined' && browser.storage?.local) {
-      browser.storage.local.set(obj).then(() => cb && cb()).catch(() => {});
-    } else {
-      extApi.storage.local.set(obj, cb || (() => {}));
-    }
+  const storageSet = async obj => {
+    if (!storeApi?.set) return false;
+    try { await storeApi.set(obj); return true; } catch { return false; }
+  };
+
+  const storageRemove = async keys => {
+    if (!storeApi?.remove) return;
+    try { await storeApi.remove(keys); } catch {}
   };
 
   const parseJsonSafe = (raw, fallback) => {
@@ -188,25 +226,52 @@
     return clean.length > 0 ? clean : DEFAULT_CONFIG[k];
   };
 
+  const OLD_STOCK_SPEEDS = new Set(['0.75,1,1.25,1.5,1.75,2,2.5,3', '0.5,0.75,1,1.25,1.5,1.75,2,2.5,3']);
+  const normalizeAddonConfig = raw => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { cfg: { ...DEFAULT_CONFIG }, migrated: false };
+    }
+    const isLegacy = Object.keys(raw).some(k => !Object.hasOwn(DEFAULT_CONFIG, k));
+    const out = {};
+    Object.keys(DEFAULT_CONFIG).forEach(k => {
+      if (!Object.hasOwn(raw, k)) {
+        out[k] = Array.isArray(DEFAULT_CONFIG[k]) ? [...DEFAULT_CONFIG[k]] : DEFAULT_CONFIG[k];
+      } else if (ARRAY_KEYS.has(k)) {
+        const arr = Array.isArray(raw[k]) ? raw[k].map(Number) : [];
+        const clean = sanitizeConfigArray(k, arr);
+        if (isLegacy && k === 'DEFAULT_SPEEDS' && OLD_STOCK_SPEEDS.has(clean.join(','))) {
+          out[k] = [...DEFAULT_CONFIG.DEFAULT_SPEEDS];
+        } else if (isLegacy && k === 'DEFAULT_SLEEPS' && clean.join(',') === '15,30,60') {
+          out[k] = [...DEFAULT_CONFIG.DEFAULT_SLEEPS];
+        } else {
+          out[k] = clean;
+        }
+      } else {
+        const n = Number(raw[k]);
+        out[k] = Number.isFinite(n) ? clampConfigVal(k, n) : DEFAULT_CONFIG[k];
+      }
+    });
+    return { cfg: out, migrated: isLegacy };
+  };
+
   /* ==================== 1. POWER SWITCH ==================== */
   const renderPower = () => {
     document.body.classList.toggle('addon-off', !addonEnabled);
     if (powerToggleBtn) {
       powerToggleBtn.classList.toggle('off', !addonEnabled);
+      powerToggleBtn.setAttribute('aria-pressed', String(addonEnabled));
       powerToggleBtn.textContent = addonEnabled ? '⏻ ON' : '⏻ OFF';
     }
     renderCurrentSiteBar();
   };
 
-  if (powerToggleBtn) {
-    powerToggleBtn.addEventListener('click', () => {
-      addonEnabled = !addonEnabled;
-      renderPower();
-      storageSet({ mvc_addon_enabled: addonEnabled }, () => {
-        showStatus(addonEnabled ? '⚡ Extension Enabled on all tabs!' : '⏸️ Extension Paused globally', !addonEnabled);
-      });
-    });
-  }
+  powerToggleBtn?.addEventListener('click', async () => {
+    addonEnabled = !addonEnabled;
+    renderPower();
+    if (await storageSet({ mvc_addon_enabled: addonEnabled })) {
+      showStatus(addonEnabled ? '⚡ Extension Enabled on all tabs!' : '⏸️ Extension Paused globally', !addonEnabled);
+    }
+  });
 
   /* ==================== 1B. 1-TAP CURRENT SITE BAR ==================== */
   const findMatchingHostRule = host => {
@@ -275,15 +340,15 @@
     }
     const parentRule = idx === -1 ? findMatchingHostRule(host) : null;
     if (idx === -1 && addonEnabled && (Boolean(parentRule && parentRule.enabled === false) || Boolean(activeSite?.disabled))) {
-      switchTab('sites');
+      switchTab('sites', true);
       showStatus(parentRule
         ? `Disabled by "${parentRule.pattern}" rule — edit or remove it here`
         : 'Disabled by a regex/site rule — edit or remove it here');
       return;
     }
     const entry = { pattern: host, enabled: false, speed: null };
-    if (idx !== -1) siteRules[idx] = entry;
-    else siteRules.unshift(entry);
+    if (idx !== -1) siteRules.splice(idx, 1);
+    siteRules.unshift(entry);
     if (activeSite) activeSite.disabled = true;
     renderSiteRules();
     persistSiteRules(`🚫 Disabled OVC on ${host}`);
@@ -302,102 +367,153 @@
       persistSiteRules(`🗑️ Unpinned speed rule for ${host}`);
     } else {
       const entry = { pattern: host, enabled: true, speed: rateNum };
-      if (idx !== -1) siteRules[idx] = entry;
-      else siteRules.unshift(entry);
+      if (idx !== -1) siteRules.splice(idx, 1);
+      siteRules.unshift(entry);
       renderSiteRules();
       persistSiteRules(`⚡ Pinned ${rateNum.toFixed(2)}× for ${host}`);
     }
   });
 
   /* ==================== 2. TABS NAVIGATION ==================== */
+  const TAB_DEFS = [
+    ['style', tabStyleBtn, secStyle],
+    ['sites', tabSitesBtn, secSites],
+    ['config', tabConfigBtn, secConfig],
+    ['keys', tabKeysBtn, secKeys]
+  ];
+  const VALID_TABS = new Set(TAB_DEFS.map(([id]) => id));
   let flushHiddenTabs = null;
-  const switchTab = name => {
+
+  const switchTab = (name, updateHash = false) => {
+    if (!VALID_TABS.has(name)) return;
     if (name !== 'style' && flushHiddenTabs) {
       const fn = flushHiddenTabs;
       flushHiddenTabs = null;
       fn();
     }
-    [
-      ['style', tabStyleBtn, secStyle],
-      ['sites', tabSitesBtn, secSites],
-      ['config', tabConfigBtn, secConfig],
-      ['keys', tabKeysBtn, secKeys]
-    ].forEach(([id, btn, sec]) => {
+    TAB_DEFS.forEach(([id, btn, sec]) => {
       const on = id === name;
       if (btn) {
         btn.classList.toggle('active', on);
         btn.setAttribute('aria-selected', String(on));
+        btn.tabIndex = on ? 0 : -1;
       }
-      if (sec) sec.classList.toggle('active', on);
+      if (sec) {
+        sec.classList.toggle('active', on);
+        sec.hidden = !on;
+      }
     });
+    if (updateHash) {
+      try { history.replaceState(null, '', `#${name}`); } catch {}
+    }
   };
 
-  if (tabStyleBtn) tabStyleBtn.addEventListener('click', () => switchTab('style'));
-  if (tabSitesBtn) tabSitesBtn.addEventListener('click', () => switchTab('sites'));
-  if (tabConfigBtn) tabConfigBtn.addEventListener('click', () => switchTab('config'));
-  if (tabKeysBtn) tabKeysBtn.addEventListener('click', () => switchTab('keys'));
+  tabsBar?.addEventListener('click', e => {
+    const btn = e.target.closest?.('.tab-btn');
+    if (!btn) return;
+    const found = TAB_DEFS.find(([, b]) => b === btn);
+    if (found) switchTab(found[0], true);
+  });
+
+  tabsBar?.addEventListener('keydown', e => {
+    const curIdx = TAB_DEFS.findIndex(([, b]) => b === document.activeElement);
+    if (curIdx === -1) return;
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (curIdx + 1) % TAB_DEFS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (curIdx - 1 + TAB_DEFS.length) % TAB_DEFS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = TAB_DEFS.length - 1;
+    if (nextIdx === -1) return;
+    e.preventDefault();
+    const [nextId, nextBtn] = TAB_DEFS[nextIdx];
+    switchTab(nextId, true);
+    nextBtn?.focus();
+  });
 
   /* ==================== 3. STYLE & CUSTOM CSS ==================== */
   const renderStyle = st => {
-    currentStyle = Object.assign({}, DEFAULT_STYLE, st || {});
+    currentStyle = { ...DEFAULT_STYLE, ...(st || {}) };
     if (currentStyle.theme === 'bubbles') currentStyle.theme = 'dewdrop';
     document.querySelectorAll('#themeList .theme-item').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.theme === currentStyle.theme);
+      const on = btn.dataset.theme === currentStyle.theme;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', String(on));
     });
     document.querySelectorAll('#dockSizeGroup .seg-opt').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.size === currentStyle.dockSize);
+      const on = btn.dataset.size === currentStyle.dockSize;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', String(on));
     });
     document.querySelectorAll('#skipIconsGroup .seg-opt').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.skip === currentStyle.skipIcons);
+      const on = btn.dataset.skip === currentStyle.skipIcons;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', String(on));
     });
   };
 
-  const saveStyle = (patch, msg) => {
-    renderStyle(Object.assign({}, currentStyle, patch));
-    storageSet({ mvc_addon_style: currentStyle }, () => {
+  const saveStyle = async (patch, msg) => {
+    renderStyle({ ...currentStyle, ...patch });
+    if (await storageSet({ mvc_addon_style: currentStyle })) {
       showStatus(msg || '✨ Style applied live to all tabs!');
-    });
+    }
   };
 
-  document.querySelectorAll('#themeList .theme-item').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const name = btn.querySelector('.theme-name')?.textContent || btn.dataset.theme;
-      saveStyle({ theme: btn.dataset.theme }, `🎨 ${name} applied live!`);
-    });
+  document.getElementById('themeList')?.addEventListener('click', e => {
+    const btn = e.target.closest?.('.theme-item');
+    if (!btn?.dataset.theme) return;
+    const name = btn.querySelector('.theme-name')?.textContent || btn.dataset.theme;
+    saveStyle({ theme: btn.dataset.theme }, `🎨 ${name} applied live!`);
   });
 
-  document.querySelectorAll('#dockSizeGroup .seg-opt').forEach(btn => {
-    btn.addEventListener('click', () => {
-      saveStyle({ dockSize: btn.dataset.size }, `📐 Dock size: ${btn.textContent}`);
-    });
+  document.getElementById('dockSizeGroup')?.addEventListener('click', e => {
+    const btn = e.target.closest?.('.seg-opt');
+    if (!btn?.dataset.size) return;
+    saveStyle({ dockSize: btn.dataset.size }, `📐 Dock size: ${btn.textContent}`);
   });
 
-  document.querySelectorAll('#skipIconsGroup .seg-opt').forEach(btn => {
-    btn.addEventListener('click', () => {
-      saveStyle({ skipIcons: btn.dataset.skip }, `✨ Skip icons: ${btn.textContent}`);
-    });
+  document.getElementById('skipIconsGroup')?.addEventListener('click', e => {
+    const btn = e.target.closest?.('.seg-opt');
+    if (!btn?.dataset.skip) return;
+    saveStyle({ skipIcons: btn.dataset.skip }, `✨ Skip icons: ${btn.textContent}`);
   });
 
-  document.getElementById('saveCustomCssBtn')?.addEventListener('click', () => {
+  document.getElementById('saveCustomCssBtn')?.addEventListener('click', async () => {
     const css = (customCssInput?.value || '').slice(0, 32768);
-    storageSet({ mvc_addon_custom_css: css }, () => {
+    savedCustomCss = css;
+    if (await storageSet({ mvc_addon_custom_css: css })) {
       showStatus(css.trim() ? '✓ Custom CSS applied live!' : '✓ Custom CSS cleared!');
-    });
+    }
   });
 
-  document.getElementById('clearCustomCssBtn')?.addEventListener('click', () => {
-    if (customCssInput) customCssInput.value = '';
-    storageSet({ mvc_addon_custom_css: '' }, () => {
-      showStatus('✓ Custom CSS cleared!');
+  document.getElementById('clearCustomCssBtn')?.addEventListener('click', async () => {
+    const hasCss = Boolean((customCssInput?.value || '').trim() || savedCustomCss.trim());
+    if (!hasCss) return showStatus('Custom CSS is already empty');
+    const ok = await confirmAction({
+      title: 'Clear Custom CSS?',
+      desc: 'This will remove all custom CSS rules from every tab immediately.',
+      confirmLabel: 'Clear CSS',
+      tone: 'danger'
     });
+    if (!ok) return;
+    if (customCssInput) customCssInput.value = '';
+    savedCustomCss = '';
+    if (await storageSet({ mvc_addon_custom_css: '' })) showStatus('✓ Custom CSS cleared!');
   });
 
-  document.getElementById('resetStyleBtn')?.addEventListener('click', () => {
+  document.getElementById('resetStyleBtn')?.addEventListener('click', async () => {
+    const ok = await confirmAction({
+      title: 'Reset Style to Default?',
+      desc: 'This resets theme, dock size, skip icons, and clears Custom CSS.',
+      confirmLabel: 'Reset Style',
+      tone: 'warn'
+    });
+    if (!ok) return;
     if (customCssInput) customCssInput.value = '';
+    savedCustomCss = '';
     renderStyle(DEFAULT_STYLE);
-    storageSet({ mvc_addon_style: DEFAULT_STYLE, mvc_addon_custom_css: '' }, () => {
+    if (await storageSet({ mvc_addon_style: DEFAULT_STYLE, mvc_addon_custom_css: '' })) {
       showStatus('↺ Style & CSS reset to Crystal Dewdrop Pro!');
-    });
+    }
   });
 
   /* ==================== 4. PER-SITE RULES ENGINE (DOM SAFE) ==================== */
@@ -407,7 +523,7 @@
     if (!p.startsWith('/')) return true;
     const parts = p.split('/');
     if (parts.length < 3) return false;
-    const hasFlags = /\/(?!.*(.).*\1)[gimsuy]*$/.test(p);
+    const hasFlags = /\/(?!.*(.).*\1)[dgimsuvy]*$/.test(p);
     const flags = hasFlags ? parts.pop() : '';
     const rx = parts.slice(1, hasFlags ? undefined : -1).join('/');
     if (!rx || rx.length > 180) return false;
@@ -415,7 +531,7 @@
   };
 
   const sanitizeRules = list => {
-    if (!Array.isArray(list)) return DEFAULT_SITE_RULES.map(r => Object.assign({}, r));
+    if (!Array.isArray(list)) return cloneDefaultRules();
     const out = [];
     for (let i = 0; i < list.length && out.length < 200; i++) {
       const r = list[i];
@@ -431,31 +547,32 @@
 
   const syncRuleSpeedInputVis = () => {
     if (!newRuleMode || !newRuleSpeed) return;
-    newRuleSpeed.style.display = newRuleMode.value === 'speed' ? 'block' : 'none';
+    newRuleSpeed.classList.toggle('is-hidden', newRuleMode.value !== 'speed');
   };
   newRuleMode?.addEventListener('change', syncRuleSpeedInputVis);
   syncRuleSpeedInputVis();
 
-  const persistSiteRules = msg => {
-    storageSet({ mvc_addon_site_rules: siteRules }, () => {
+  const persistSiteRules = async msg => {
+    if (await storageSet({ mvc_addon_site_rules: siteRules })) {
       showStatus(msg || '✓ Site rules updated live!');
-    });
+    }
   };
 
   const renderSiteRules = (skipSiteBar = false) => {
     if (!siteRulesList) return;
-    siteRulesList.replaceChildren();
     if (!skipSiteBar) renderCurrentSiteBar();
     if (!siteRules.length) {
       const empty = document.createElement('div');
       empty.className = 'empty-note';
       empty.textContent = 'No site rules configured — OVC active on all sites.';
-      siteRulesList.appendChild(empty);
+      siteRulesList.replaceChildren(empty);
       return;
     }
+    const frag = document.createDocumentFragment();
     siteRules.forEach((rule, idx) => {
       const item = document.createElement('div');
       item.className = 'site-item';
+      item.dataset.idx = String(idx);
 
       const patEl = document.createElement('span');
       patEl.className = 'site-pat';
@@ -467,17 +584,6 @@
       pill.className = 'site-pill' + (rule.enabled === false ? ' disabled' : '');
       pill.textContent = rule.enabled === false ? '🚫 Disabled' : `⚡ ${(rule.speed || 1.5).toFixed(2)}×`;
       pill.title = 'Click to toggle Disable / Custom Speed';
-      pill.addEventListener('click', () => {
-        if (rule.enabled === false) {
-          rule.enabled = true;
-          rule.speed = rule.speed || 1.5;
-        } else {
-          rule.enabled = false;
-          rule.speed = null;
-        }
-        renderSiteRules();
-        persistSiteRules(`Updated rule: ${rule.pattern}`);
-      });
 
       item.append(patEl, pill);
 
@@ -488,15 +594,9 @@
         spInp.min = '0.1';
         spInp.max = '16';
         spInp.step = '0.1';
+        spInp.inputMode = 'decimal';
+        spInp.ariaLabel = `Custom speed for ${rule.pattern}`;
         spInp.value = String(rule.speed || 1.5);
-        spInp.addEventListener('change', () => {
-          const n = parseFloat(spInp.value);
-          if (Number.isFinite(n)) {
-            rule.speed = clamp(Math.round(n * 100) / 100, 0.1, 16);
-            renderSiteRules();
-            persistSiteRules(`Speed ${rule.speed}× saved for ${rule.pattern}`);
-          }
-        });
         item.appendChild(spInp);
       }
 
@@ -505,20 +605,62 @@
       del.className = 'site-del';
       del.textContent = '✕';
       del.title = 'Remove Rule';
-      del.addEventListener('click', () => {
-        siteRules.splice(idx, 1);
-        renderSiteRules();
-        persistSiteRules('🗑️ Site rule removed');
-      });
+      del.ariaLabel = `Remove rule for ${rule.pattern}`;
 
       item.appendChild(del);
-      siteRulesList.appendChild(item);
+      frag.appendChild(item);
     });
+    siteRulesList.replaceChildren(frag);
   };
 
+  siteRulesList?.addEventListener('click', e => {
+    const item = e.target.closest?.('.site-item');
+    if (!item) return;
+    const idx = Number(item.dataset.idx);
+    const rule = siteRules[idx];
+    if (!rule) return;
+    if (e.target.closest?.('.site-pill')) {
+      if (rule.enabled === false) {
+        rule.enabled = true;
+        rule.speed = rule.speed || 1.5;
+      } else {
+        rule.enabled = false;
+        rule.speed = null;
+      }
+      renderSiteRules();
+      persistSiteRules(`Updated rule: ${rule.pattern}`);
+      return;
+    }
+    if (e.target.closest?.('.site-del')) {
+      siteRules.splice(idx, 1);
+      renderSiteRules();
+      persistSiteRules('🗑️ Site rule removed');
+    }
+  });
+
+  siteRulesList?.addEventListener('change', e => {
+    const inp = e.target.closest?.('.site-spd-inp');
+    const item = inp?.closest?.('.site-item');
+    if (!inp || !item) return;
+    const rule = siteRules[Number(item.dataset.idx)];
+    if (!rule) return;
+    const n = parseFloat(inp.value);
+    if (Number.isFinite(n)) {
+      rule.speed = clamp(Math.round(n * 100) / 100, 0.1, 16);
+      renderSiteRules();
+      persistSiteRules(`Speed ${rule.speed}× saved for ${rule.pattern}`);
+    }
+  });
+
   const addRuleHandler = () => {
-    const pat = (newRulePattern?.value || '').trim();
+    let pat = (newRulePattern?.value || '').trim();
     if (!pat) return showStatus('Enter a domain, path, or /regex/', true);
+    if (/^https?:\/\//i.test(pat) && (typeof URL.canParse !== 'function' || URL.canParse(pat))) {
+      try {
+        const parsedUrl = new URL(pat);
+        if (parsedUrl.hostname) pat = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
+      } catch {}
+    }
     if (!isValidPattern(pat)) return showStatus('Invalid /regex/ pattern syntax', true);
     const isSpd = newRuleMode?.value === 'speed';
     const spd = isSpd ? clamp(Math.round((parseFloat(newRuleSpeed?.value) || 1.5) * 100) / 100, 0.1, 16) : null;
@@ -530,14 +672,9 @@
     renderSiteRules();
     persistSiteRules(`✓ Rule saved for ${pat}`);
   };
-  document.getElementById('addSiteRuleBtn')?.addEventListener('click', addRuleHandler);
-  [newRulePattern, newRuleSpeed].forEach(el => {
-    el?.addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        addRuleHandler();
-      }
-    });
+  addRuleForm?.addEventListener('submit', e => {
+    e.preventDefault();
+    addRuleHandler();
   });
 
   const renderSiteMemory = () => {
@@ -548,71 +685,90 @@
     if (clearSiteMemoryBtn) clearSiteMemoryBtn.disabled = (savedSpeedCount === 0 && savedVolCount === 0);
   };
 
-  clearSiteMemoryBtn?.addEventListener('click', () => {
+  clearSiteMemoryBtn?.addEventListener('click', async () => {
     if (savedSpeedCount === 0 && savedVolCount === 0) {
       showStatus('Site speed & volume memory is already empty');
       return;
     }
+    const ok = await confirmAction({
+      title: 'Clear Saved Site Memory?',
+      desc: 'This clears auto-remembered speeds and volumes across websites. Your manual Site Rules stay intact.',
+      confirmLabel: 'Clear Memory',
+      tone: 'warn'
+    });
+    if (!ok) return;
     savedSpeedCount = 0;
     savedVolCount = 0;
     renderSiteMemory();
-    storageSet({ mvc_site_speeds: {}, mvc_site_volumes: {} }, () => {
+    if (await storageSet({ mvc_site_speeds: {}, mvc_site_volumes: {} })) {
       showStatus('🧹 Cleared saved per-site speed & volume memory!');
-    });
+    }
   });
 
-  document.getElementById('resetSiteRulesBtn')?.addEventListener('click', () => {
-    siteRules = DEFAULT_SITE_RULES.map(r => Object.assign({}, r));
+  document.getElementById('resetSiteRulesBtn')?.addEventListener('click', async () => {
+    const ok = await confirmAction({
+      title: 'Restore Default Site Rules?',
+      desc: 'This replaces your custom site rules with the built-in defaults (imgur, Teams, Meet).',
+      confirmLabel: 'Restore Defaults',
+      tone: 'warn'
+    });
+    if (!ok) return;
+    siteRules = cloneDefaultRules();
     renderSiteRules();
     persistSiteRules('↺ Restored default site rules!');
   });
 
-  /* ==================== 5. CORE BEHAVIOR, 23 CONFIGS & JSON BACKUP ==================== */
+  /* ==================== 5. CORE BEHAVIOR, 17 CONFIGS & JSON BACKUP ==================== */
   const CORE_LABELS = {
     selfCorrect: 'Smart Rate Lock',
     rememberSpeed: 'Remember Speed',
     audioSupport: 'HTML5 Audio',
     startHidden: 'Start Hidden'
   };
+  const CORE_BOOL_KEYS = ['selfCorrect', 'rememberSpeed', 'audioSupport', 'startHidden'];
 
   const renderSpeedScope = () => {
     document.querySelectorAll('#speedScopeGroup .seg-opt').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.scope === speedScope);
+      const on = btn.dataset.scope === speedScope;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', String(on));
     });
   };
 
-  document.querySelectorAll('#speedScopeGroup .seg-opt').forEach(btn => {
-    btn.addEventListener('click', () => {
-      speedScope = btn.dataset.scope === 'global' ? 'global' : 'site';
-      renderSpeedScope();
-      storageSet({ mvc_addon_speed_scope: speedScope }, () => {
-        showStatus(speedScope === 'site'
-          ? '🌐 Speed Memory: Per-Site (separate per website)'
-          : '🌍 Speed Memory: Global (synced across all sites)');
-      });
-    });
+  document.getElementById('speedScopeGroup')?.addEventListener('click', async e => {
+    const btn = e.target.closest?.('.seg-opt');
+    if (!btn?.dataset.scope) return;
+    speedScope = btn.dataset.scope === 'global' ? 'global' : 'site';
+    renderSpeedScope();
+    if (await storageSet({ mvc_addon_speed_scope: speedScope })) {
+      showStatus(speedScope === 'site'
+        ? '🌐 Speed Memory: Per-Site (separate per website)'
+        : '🌍 Speed Memory: Global (synced across all sites)');
+    }
   });
 
   const renderVolScope = () => {
     document.querySelectorAll('#volScopeGroup .seg-opt').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.vscope === volScope);
+      const on = btn.dataset.vscope === volScope;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', String(on));
     });
   };
 
-  document.querySelectorAll('#volScopeGroup .seg-opt').forEach(btn => {
-    btn.addEventListener('click', () => {
-      volScope = btn.dataset.vscope === 'site' ? 'site' : 'global';
-      renderVolScope();
-      storageSet({ mvc_addon_vol_scope: volScope }, () => {
-        showStatus(volScope === 'site'
-          ? '🔊 Volume Memory: Per-Site (1–100% per website)'
-          : '🌍 Volume Memory: Global (synced across all sites)');
-      });
-    });
+  document.getElementById('volScopeGroup')?.addEventListener('click', async e => {
+    const btn = e.target.closest?.('.seg-opt');
+    if (!btn?.dataset.vscope) return;
+    volScope = btn.dataset.vscope === 'site' ? 'site' : 'global';
+    renderVolScope();
+    if (await storageSet({ mvc_addon_vol_scope: volScope })) {
+      showStatus(volScope === 'site'
+        ? '🔊 Volume Memory: Per-Site (1–100% per website)'
+        : '🌍 Volume Memory: Global (synced across all sites)');
+    }
   });
 
-  const renderCore = () => {
-    ['selfCorrect', 'rememberSpeed', 'audioSupport', 'startHidden'].forEach(k => {
+  const renderCore = (respectFocus = false) => {
+    CORE_BOOL_KEYS.forEach(k => {
       const btn = document.getElementById('sw_' + k);
       const on = Boolean(coreState[k]);
       if (btn) {
@@ -624,52 +780,36 @@
     renderVolScope();
     const defEl = document.getElementById('core_defaultSpeed');
     const prefEl = document.getElementById('core_preferredSpeed');
-    if (defEl) defEl.value = String(coreState.defaultSpeed);
-    if (prefEl) prefEl.value = String(coreState.preferredSpeed);
+    if (defEl && (!respectFocus || document.activeElement !== defEl)) defEl.value = String(coreState.defaultSpeed);
+    if (prefEl && (!respectFocus || document.activeElement !== prefEl)) prefEl.value = String(coreState.preferredSpeed);
   };
 
-  ['selfCorrect', 'rememberSpeed', 'audioSupport', 'startHidden'].forEach(k => {
+  CORE_BOOL_KEYS.forEach(k => {
     const btn = document.getElementById('sw_' + k);
-    if (!btn) return;
-    btn.addEventListener('click', () => {
+    btn?.addEventListener('click', async () => {
       coreState[k] = !coreState[k];
       renderCore();
-      storageSet({ ['mvc_' + k]: JSON.stringify(coreState[k]) }, () => {
+      if (await storageSet({ ['mvc_' + k]: JSON.stringify(coreState[k]) })) {
         showStatus(`✓ ${CORE_LABELS[k] || k}: ${coreState[k] ? 'ON' : 'OFF'}`);
-      });
+      }
     });
   });
 
-  ['defaultSpeed', 'preferredSpeed'].forEach(k => {
-    const inp = document.getElementById('core_' + k);
-    if (!inp) return;
-    inp.addEventListener('change', () => {
-      const n = parseFloat(inp.value);
-      if (!Number.isFinite(n)) { inp.value = String(coreState[k]); return; }
-      const v = clamp(Math.round(n * 100) / 100, 0.1, 16);
-      coreState[k] = v;
-      inp.value = String(v);
-      const payload = { ['mvc_' + k]: JSON.stringify(v) };
-      if (k === 'defaultSpeed' && coreState.rememberSpeed && speedScope === 'global') payload.mvc_last_rate = JSON.stringify(v);
-      storageSet(payload, () => showStatus(`✓ ${k === 'defaultSpeed' ? 'Default' : 'Fast'} Speed: ${v}×`));
-    });
-  });
-
-  const renderConfig = cfg => {
+  const renderConfig = (cfg, respectFocus = false) => {
     Object.keys(DEFAULT_CONFIG).forEach(k => {
       const el = document.getElementById('cfg_' + k);
-      if (!el) return;
+      if (!el || (respectFocus && document.activeElement === el)) return;
       const val = cfg[k] !== undefined ? cfg[k] : DEFAULT_CONFIG[k];
       el.value = Array.isArray(val) ? val.filter(n => n > 0).join(', ') : String(val);
     });
   };
 
-  const saveCurrentConfigs = msg => {
+  const saveCurrentConfigs = async msg => {
     const newCfg = {};
     Object.keys(DEFAULT_CONFIG).forEach(k => {
       const el = document.getElementById('cfg_' + k);
       if (!el) return;
-      if (ARRAY_KEYS.includes(k)) {
+      if (ARRAY_KEYS.has(k)) {
         const arr = el.value.split(',').map(s => parseFloat(s.trim()));
         newCfg[k] = sanitizeConfigArray(k, arr);
       } else {
@@ -678,27 +818,49 @@
       }
     });
     renderConfig(newCfg);
-    storageSet({ mvc_addon_config: newCfg }, () => {
+    if (await storageSet({ mvc_addon_config: newCfg })) {
       showStatus(msg || '✓ Config auto-saved & applied live!');
-    });
+    }
   };
 
-  Object.keys(DEFAULT_CONFIG).forEach(k => {
-    const el = document.getElementById('cfg_' + k);
-    el?.addEventListener('change', () => saveCurrentConfigs('✓ Config auto-saved & applied live!'));
+  secConfig?.addEventListener('change', async e => {
+    const el = e.target;
+    if (!el?.id) return;
+    if (el.id === 'core_defaultSpeed' || el.id === 'core_preferredSpeed') {
+      const k = el.id.slice(5);
+      const n = parseFloat(el.value);
+      if (!Number.isFinite(n)) { el.value = String(coreState[k]); return; }
+      const v = clamp(Math.round(n * 100) / 100, 0.1, 16);
+      coreState[k] = v;
+      el.value = String(v);
+      const payload = { ['mvc_' + k]: JSON.stringify(v) };
+      if (k === 'defaultSpeed' && coreState.rememberSpeed && speedScope === 'global') payload.mvc_last_rate = JSON.stringify(v);
+      if (await storageSet(payload)) showStatus(`✓ ${k === 'defaultSpeed' ? 'Default' : 'Fast'} Speed: ${v}×`);
+      return;
+    }
+    if (el.id.startsWith('cfg_') && Object.hasOwn(DEFAULT_CONFIG, el.id.slice(4))) {
+      saveCurrentConfigs('✓ Config auto-saved & applied live!');
+    }
   });
 
-  document.getElementById('saveConfigBtn').addEventListener('click', () => {
+  document.getElementById('saveConfigBtn')?.addEventListener('click', () => {
     saveCurrentConfigs('✓ All Configs saved & applied live!');
   });
 
-  document.getElementById('resetConfigBtn').addEventListener('click', () => {
-    coreState = Object.assign({}, DEFAULT_CORE);
+  document.getElementById('resetConfigBtn')?.addEventListener('click', async () => {
+    const ok = await confirmAction({
+      title: 'Reset All Configs to Default?',
+      desc: 'This resets core behavior switches, memory scopes, and all 17 engine settings.',
+      confirmLabel: 'Reset Configs',
+      tone: 'warn'
+    });
+    if (!ok) return;
+    coreState = { ...DEFAULT_CORE };
     speedScope = 'site';
     volScope = 'global';
     renderCore();
     renderConfig(DEFAULT_CONFIG);
-    storageSet({
+    if (await storageSet({
       mvc_addon_config: DEFAULT_CONFIG,
       mvc_addon_speed_scope: 'site',
       mvc_addon_vol_scope: 'global',
@@ -708,7 +870,7 @@
       mvc_startHidden: 'false',
       mvc_defaultSpeed: '1',
       mvc_preferredSpeed: '1.8'
-    }, () => showStatus('↺ All Configs reset to defaults!'));
+    })) showStatus('↺ All Configs reset to defaults!');
   });
 
   /* ==================== 6. CHORD SHORTCUTS & EXCLUSIVE MODE ==================== */
@@ -720,12 +882,12 @@
     }
   };
 
-  swExclusive?.addEventListener('click', () => {
+  swExclusive?.addEventListener('click', async () => {
     exclusiveKeys = !exclusiveKeys;
     renderExclusiveSw();
-    storageSet({ mvc_addon_exclusive_keys: exclusiveKeys }, () => {
+    if (await storageSet({ mvc_addon_exclusive_keys: exclusiveKeys })) {
       showStatus(`Exclusive Shortcuts: ${exclusiveKeys ? 'ON' : 'OFF'}`);
-    });
+    }
   });
 
   const areArrowsCurrentlyEnabled = () => {
@@ -737,17 +899,10 @@
 
   const updateArrowToggleBtn = () => {
     if (!disableArrowsBtn) return;
-    if (areArrowsCurrentlyEnabled()) {
-      disableArrowsBtn.textContent = '🚫 Disable Arrow Keys (←/→)';
-      disableArrowsBtn.style.background = 'rgba(255, 159, 10, 0.16)';
-      disableArrowsBtn.style.borderColor = 'rgba(255, 159, 10, 0.38)';
-      disableArrowsBtn.style.color = '#ffd60a';
-    } else {
-      disableArrowsBtn.textContent = '✅ Enable Arrow Keys (←/→)';
-      disableArrowsBtn.style.background = 'rgba(48, 209, 88, 0.20)';
-      disableArrowsBtn.style.borderColor = 'rgba(48, 209, 88, 0.45)';
-      disableArrowsBtn.style.color = '#4ade80';
-    }
+    const enabled = areArrowsCurrentlyEnabled();
+    disableArrowsBtn.textContent = enabled ? '🚫 Disable Arrow Keys (←/→)' : '✅ Enable Arrow Keys (←/→)';
+    disableArrowsBtn.classList.toggle('btn-warn', enabled);
+    disableArrowsBtn.classList.toggle('btn-ok', !enabled);
   };
 
   const renderKeys = keys => {
@@ -765,6 +920,7 @@
     BracketLeft: '[', BracketRight: ']', Backslash: '\\',
     Semicolon: ';', Quote: "'", Backquote: '`'
   };
+  const IGNORED_RECORD_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Dead', 'Process', 'Unidentified']);
 
   const formatRecordedChord = e => {
     const mods = [];
@@ -781,32 +937,7 @@
     return mods.length ? `${mods.join('+')}+${base}` : base;
   };
 
-  Object.keys(DEFAULT_KEYS).forEach(k => {
-    const el = document.getElementById('key_' + k);
-    if (!el) return;
-    el.addEventListener('keydown', e => {
-      if (e.key === 'Tab') return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.key === 'Escape') {
-        el.blur();
-        return;
-      }
-      if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
-        el.value = 'None';
-        el.blur();
-        saveCurrentKeys('✓ Shortcut cleared & saved!');
-        return;
-      }
-      if (['Shift', 'Control', 'Alt', 'Meta', 'Dead', 'Process'].includes(e.key)) return;
-      const chord = formatRecordedChord(e);
-      el.value = chord;
-      el.blur();
-      saveCurrentKeys(`✓ Shortcut saved: ${chord}`);
-    });
-  });
-
-  const saveCurrentKeys = msg => {
+  const saveCurrentKeys = async msg => {
     const newKeys = {};
     Object.keys(DEFAULT_KEYS).forEach(k => {
       const el = document.getElementById('key_' + k);
@@ -815,16 +946,40 @@
       newKeys[k] = (!v || v === 'None') ? 'None' : v;
     });
     updateArrowToggleBtn();
-    storageSet({ mvc_addon_keys: newKeys }, () => {
+    if (await storageSet({ mvc_addon_keys: newKeys })) {
       showStatus(msg || '✓ Custom shortcuts saved!');
-    });
+    }
   };
 
-  document.getElementById('saveKeysBtn').addEventListener('click', () => {
+  secKeys?.addEventListener('keydown', e => {
+    const el = e.target;
+    if (!el?.classList?.contains('key-input')) return;
+    if (e.key === 'Tab') return;
+    if (e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      el.blur();
+      return;
+    }
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+      el.value = 'None';
+      el.blur();
+      saveCurrentKeys('✓ Shortcut cleared & saved!');
+      return;
+    }
+    if (IGNORED_RECORD_KEYS.has(e.key)) return;
+    const chord = formatRecordedChord(e);
+    el.value = chord;
+    el.blur();
+    saveCurrentKeys(`✓ Shortcut saved: ${chord}`);
+  });
+
+  document.getElementById('saveKeysBtn')?.addEventListener('click', () => {
     saveCurrentKeys('✓ Custom shortcuts saved!');
   });
 
-  disableArrowsBtn.addEventListener('click', () => {
+  disableArrowsBtn?.addEventListener('click', () => {
     if (areArrowsCurrentlyEnabled()) {
       Object.keys(DEFAULT_KEYS).forEach(k => {
         const el = document.getElementById('key_' + k);
@@ -840,245 +995,263 @@
     }
   });
 
-  document.getElementById('resetKeysBtn').addEventListener('click', () => {
+  document.getElementById('resetKeysBtn')?.addEventListener('click', async () => {
+    const ok = await confirmAction({
+      title: 'Reset All Keyboard Shortcuts?',
+      desc: 'This restores all 18 primary/alt shortcuts and disables Exclusive Shortcuts mode.',
+      confirmLabel: 'Reset Keys',
+      tone: 'warn'
+    });
+    if (!ok) return;
     exclusiveKeys = false;
     renderExclusiveSw();
     renderKeys(DEFAULT_KEYS);
-    storageSet({ mvc_addon_keys: DEFAULT_KEYS, mvc_addon_exclusive_keys: false }, () => {
+    if (await storageSet({ mvc_addon_keys: DEFAULT_KEYS, mvc_addon_exclusive_keys: false })) {
       showStatus('↺ Shortcuts reset to defaults!');
-    });
+    }
   });
 
   /* ==================== 7. JSON EXPORT / IMPORT BACKUP ==================== */
-  document.getElementById('exportJsonBtn')?.addEventListener('click', () => {
-    storageGet(null, all => {
-      const clean = {};
-      Object.entries(all || {}).forEach(([k, v]) => {
-        if (k.startsWith('mvc_') && k !== 'mvc_popup_cmd' && k !== 'mvc_active_site' && k !== 'mvc_options_tab' && !k.startsWith('mvc_dbg_')) clean[k] = v;
-      });
-      const blob = new Blob([JSON.stringify({ app: 'open-video-controller', version: '30.2.7', settings: clean }, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'open-video-controller-30.2.7-backup.json';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showStatus('⬇️ Backup JSON exported!');
+  document.getElementById('exportJsonBtn')?.addEventListener('click', async () => {
+    const all = await storageGet(null);
+    const clean = {};
+    Object.entries(all).forEach(([k, v]) => {
+      if (k.startsWith('mvc_') && k !== 'mvc_popup_cmd' && k !== 'mvc_active_site' && k !== 'mvc_options_tab' && !k.startsWith('mvc_dbg_')) clean[k] = v;
     });
+    const blob = new Blob([JSON.stringify({ app: 'open-video-controller', version: APP_VER, settings: clean }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `open-video-controller-${APP_VER}-backup.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showStatus('⬇️ Backup JSON exported!');
   });
 
   const VALID_THEMES = new Set(['dewdrop', 'hydro', 'prism', 'vision', 'obsidian', 'ceramic', 'cinema', 'aurora', 'classic', 'bubbles']);
   const VALID_DOCK_SIZES = new Set(['compact', 'default', 'large']);
   const VALID_SKIP_ICONS = new Set(['mono', 'tint']);
   const VALID_AUTOPLAY_MODES = new Set(['off', 'next', 'loop']);
-  const FILTER_BOUNDS = { brightness: [0.3, 2], contrast: [0.3, 2], saturate: [0, 2.5], sepia: [0, 1], 'hue-rotate': [-180, 180] };
+  const FILTER_BOUNDS = {
+    brightness: [0.2, 2],
+    contrast: [0.2, 2],
+    saturate: [0, 3],
+    grayscale: [0, 1],
+    sepia: [0, 1],
+    invert: [0, 1],
+    'hue-rotate': [0, 360]
+  };
+  const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
   const importFileEl = document.getElementById('importJsonFile');
   document.getElementById('importJsonBtn')?.addEventListener('click', () => importFileEl?.click());
-  importFileEl?.addEventListener('change', () => {
+  importFileEl?.addEventListener('change', async () => {
     const f = importFileEl.files?.[0];
     importFileEl.value = '';
     if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        const src = (parsed && typeof parsed.settings === 'object' && parsed.settings) ? parsed.settings : parsed;
-        if (!src || typeof src !== 'object' || Array.isArray(src)) throw new Error('Invalid JSON');
-        const safe = {};
-        if (typeof src.mvc_addon_enabled === 'boolean') safe.mvc_addon_enabled = src.mvc_addon_enabled;
-        if (typeof src.mvc_addon_exclusive_keys === 'boolean') safe.mvc_addon_exclusive_keys = src.mvc_addon_exclusive_keys;
-        if (src.mvc_addon_speed_scope === 'site' || src.mvc_addon_speed_scope === 'global') safe.mvc_addon_speed_scope = src.mvc_addon_speed_scope;
-        if (src.mvc_site_speeds && typeof src.mvc_site_speeds === 'object' && !Array.isArray(src.mvc_site_speeds)) {
-          const cleanSp = {};
-          Object.entries(src.mvc_site_speeds).slice(0, 200).forEach(([h, v]) => {
-            if (typeof h === 'string' && h && h.length <= 160 && v && Number.isFinite(Number(v.r)) && Number(v.r) >= 0.1 && Number(v.r) <= 16) {
-              cleanSp[h.toLowerCase()] = { r: Math.round(Number(v.r) * 100) / 100, t: Number(v.t) || 0 };
+    if (f.size > MAX_IMPORT_BYTES) {
+      showStatus('⚠️ Backup file is too large (max 2 MB)', true);
+      return;
+    }
+    try {
+      const rawText = await f.text();
+      const parsed = JSON.parse(rawText || '{}');
+      const src = (parsed && typeof parsed.settings === 'object' && parsed.settings && !Array.isArray(parsed.settings)) ? parsed.settings : parsed;
+      if (!src || typeof src !== 'object' || Array.isArray(src)) throw new Error('Invalid JSON');
+      const safe = {};
+      if (typeof src.mvc_addon_enabled === 'boolean') safe.mvc_addon_enabled = src.mvc_addon_enabled;
+      if (typeof src.mvc_addon_exclusive_keys === 'boolean') safe.mvc_addon_exclusive_keys = src.mvc_addon_exclusive_keys;
+      if (src.mvc_addon_speed_scope === 'site' || src.mvc_addon_speed_scope === 'global') safe.mvc_addon_speed_scope = src.mvc_addon_speed_scope;
+      if (src.mvc_site_speeds && typeof src.mvc_site_speeds === 'object' && !Array.isArray(src.mvc_site_speeds)) {
+        const cleanSp = Object.create(null);
+        Object.entries(src.mvc_site_speeds)
+          .sort((a, b) => (Number(b[1]?.t) || 0) - (Number(a[1]?.t) || 0))
+          .slice(0, 200)
+          .forEach(([h, v]) => {
+            const low = typeof h === 'string' ? h.trim().toLowerCase() : '';
+            if (low && low.length <= 160 && !BAD_KEYS.has(low) && v && Number.isFinite(Number(v.r)) && Number(v.r) >= 0.1 && Number(v.r) <= 16) {
+              cleanSp[low] = { r: Math.round(Number(v.r) * 100) / 100, t: Number(v.t) || 0 };
             }
           });
-          safe.mvc_site_speeds = cleanSp;
-        }
-        if (src.mvc_addon_vol_scope === 'site' || src.mvc_addon_vol_scope === 'global') safe.mvc_addon_vol_scope = src.mvc_addon_vol_scope;
-        if (src.mvc_site_volumes && typeof src.mvc_site_volumes === 'object' && !Array.isArray(src.mvc_site_volumes)) {
-          const cleanVol = {};
-          Object.entries(src.mvc_site_volumes).slice(0, 200).forEach(([h, v]) => {
-            if (typeof h === 'string' && h && h.length <= 160 && v && Number.isFinite(Number(v.v)) && Number(v.v) >= 1 && Number(v.v) <= 100) {
-              cleanVol[h.toLowerCase()] = { v: Math.min(100, Math.max(1, Math.round(Number(v.v)))), t: Number(v.t) || 0 };
-            }
-          });
-          safe.mvc_site_volumes = cleanVol;
-        }
-        if (typeof src.mvc_addon_custom_css === 'string') safe.mvc_addon_custom_css = src.mvc_addon_custom_css.slice(0, 32768);
-        if (Array.isArray(src.mvc_addon_site_rules)) safe.mvc_addon_site_rules = sanitizeRules(src.mvc_addon_site_rules);
-        if (src.mvc_addon_style && typeof src.mvc_addon_style === 'object' && !Array.isArray(src.mvc_addon_style)) {
-          const st = src.mvc_addon_style;
-          const themeRaw = typeof st.theme === 'string' && VALID_THEMES.has(st.theme) ? st.theme : DEFAULT_STYLE.theme;
-          safe.mvc_addon_style = {
-            theme: themeRaw === 'bubbles' ? 'dewdrop' : themeRaw,
-            dockSize: typeof st.dockSize === 'string' && VALID_DOCK_SIZES.has(st.dockSize) ? st.dockSize : DEFAULT_STYLE.dockSize,
-            skipIcons: typeof st.skipIcons === 'string' && VALID_SKIP_ICONS.has(st.skipIcons) ? st.skipIcons : DEFAULT_STYLE.skipIcons
-          };
-        }
-        if (src.mvc_addon_config && typeof src.mvc_addon_config === 'object' && !Array.isArray(src.mvc_addon_config)) {
-          const c = {};
-          Object.keys(DEFAULT_CONFIG).forEach(k => {
-            if (ARRAY_KEYS.includes(k)) {
-              const arr = Array.isArray(src.mvc_addon_config[k]) ? src.mvc_addon_config[k].map(Number) : [];
-              c[k] = sanitizeConfigArray(k, arr);
-            } else {
-              const n = Number(src.mvc_addon_config[k]);
-              c[k] = Number.isFinite(n) ? clampConfigVal(k, n) : DEFAULT_CONFIG[k];
-            }
-          });
-          safe.mvc_addon_config = c;
-        }
-        if (src.mvc_addon_keys && typeof src.mvc_addon_keys === 'object' && !Array.isArray(src.mvc_addon_keys)) {
-          const ks = Object.assign({}, DEFAULT_KEYS);
-          Object.keys(DEFAULT_KEYS).forEach(k => {
-            if (typeof src.mvc_addon_keys[k] === 'string' && src.mvc_addon_keys[k].trim()) {
-              ks[k] = src.mvc_addon_keys[k].trim().slice(0, 40);
-            }
-          });
-          safe.mvc_addon_keys = ks;
-        }
-        if (src.mvc_volume !== undefined) {
-          const v = Number(parseJsonSafe(src.mvc_volume, NaN));
-          if (Number.isFinite(v) && v >= 1) safe.mvc_volume = JSON.stringify(Math.min(100, Math.max(1, Math.round(v))));
-        }
-        if (src.mvc_transform !== undefined) {
-          const rawT = parseJsonSafe(src.mvc_transform, null);
-          if (rawT && typeof rawT === 'object' && !Array.isArray(rawT)) {
-            const ratio = ['fit', 'fill', 'stretch'].includes(rawT.ratio) ? rawT.ratio : 'fit';
-            const zoom = Number.isFinite(Number(rawT.zoom)) ? clamp(Math.round(Number(rawT.zoom) * 100) / 100, 0.5, 3) : 1;
-            const rot = Number(rawT.rotation);
-            const rotation = [0, 90, 180, 270].includes(rot) ? rot : 0;
-            const flipX = Boolean(rawT.flipX);
-            safe.mvc_transform = JSON.stringify({ ratio, zoom, rotation, flipX });
-          }
-        }
-        if (src.mvc_filters !== undefined) {
-          const rawF = parseJsonSafe(src.mvc_filters, null);
-          if (rawF && typeof rawF === 'object' && !Array.isArray(rawF)) {
-            const cleanF = {};
-            Object.entries(FILTER_BOUNDS).forEach(([fk, [lo, hi]]) => {
-              if (Object.prototype.hasOwnProperty.call(rawF, fk)) {
-                const n = Number(rawF[fk]);
-                if (Number.isFinite(n)) cleanF[fk] = clamp(n, lo, hi);
-              }
-            });
-            safe.mvc_filters = JSON.stringify(cleanF);
-          }
-        }
-        ['mvc_selfCorrect', 'mvc_rememberSpeed', 'mvc_audioSupport', 'mvc_startHidden', 'mvc_keepInScreen', 'mvc_keyboardShortcuts'].forEach(rk => {
-          if (src[rk] !== undefined) {
-            const b = parseJsonSafe(src[rk], null);
-            if (typeof b === 'boolean') safe[rk] = JSON.stringify(b);
-          }
-        });
-        ['mvc_defaultSpeed', 'mvc_preferredSpeed', 'mvc_last_rate'].forEach(rk => {
-          if (src[rk] !== undefined) {
-            const n = Number(parseJsonSafe(src[rk], NaN));
-            if (Number.isFinite(n)) safe[rk] = JSON.stringify(clamp(Math.round(n * 100) / 100, 0.1, 16));
-          }
-        });
-        if (src.mvc_skipSeconds !== undefined) {
-          const n = Number(parseJsonSafe(src.mvc_skipSeconds, NaN));
-          if (Number.isFinite(n)) safe.mvc_skipSeconds = JSON.stringify(clamp(Math.round(n), 1, 600));
-        }
-        if (src.mvc_autoplayMode !== undefined) {
-          const m = parseJsonSafe(src.mvc_autoplayMode, null);
-          if (typeof m === 'string' && VALID_AUTOPLAY_MODES.has(m)) safe.mvc_autoplayMode = JSON.stringify(m);
-        }
-        if (!Object.keys(safe).length) throw new Error('Empty backup');
-        storageSet(safe, () => {
-          hydrateOptions();
-          showStatus('⬆️ Backup imported & applied live!');
-        });
-      } catch {
-        showStatus('⚠️ Invalid backup JSON file', true);
+        safe.mvc_site_speeds = { ...cleanSp };
       }
-    };
-    reader.readAsText(f);
+      if (src.mvc_addon_vol_scope === 'site' || src.mvc_addon_vol_scope === 'global') safe.mvc_addon_vol_scope = src.mvc_addon_vol_scope;
+      if (src.mvc_site_volumes && typeof src.mvc_site_volumes === 'object' && !Array.isArray(src.mvc_site_volumes)) {
+        const cleanVol = Object.create(null);
+        Object.entries(src.mvc_site_volumes)
+          .sort((a, b) => (Number(b[1]?.t) || 0) - (Number(a[1]?.t) || 0))
+          .slice(0, 200)
+          .forEach(([h, v]) => {
+            const low = typeof h === 'string' ? h.trim().toLowerCase() : '';
+            if (low && low.length <= 160 && !BAD_KEYS.has(low) && v && Number.isFinite(Number(v.v)) && Number(v.v) >= 1 && Number(v.v) <= 100) {
+              cleanVol[low] = { v: Math.min(100, Math.max(1, Math.round(Number(v.v)))), t: Number(v.t) || 0 };
+            }
+          });
+        safe.mvc_site_volumes = { ...cleanVol };
+      }
+      if (typeof src.mvc_addon_custom_css === 'string') safe.mvc_addon_custom_css = src.mvc_addon_custom_css.slice(0, 32768);
+      if (Array.isArray(src.mvc_addon_site_rules)) safe.mvc_addon_site_rules = sanitizeRules(src.mvc_addon_site_rules);
+      if (src.mvc_addon_style && typeof src.mvc_addon_style === 'object' && !Array.isArray(src.mvc_addon_style)) {
+        const st = src.mvc_addon_style;
+        const themeRaw = typeof st.theme === 'string' && VALID_THEMES.has(st.theme) ? st.theme : DEFAULT_STYLE.theme;
+        safe.mvc_addon_style = {
+          theme: themeRaw === 'bubbles' ? 'dewdrop' : themeRaw,
+          dockSize: typeof st.dockSize === 'string' && VALID_DOCK_SIZES.has(st.dockSize) ? st.dockSize : DEFAULT_STYLE.dockSize,
+          skipIcons: typeof st.skipIcons === 'string' && VALID_SKIP_ICONS.has(st.skipIcons) ? st.skipIcons : DEFAULT_STYLE.skipIcons
+        };
+      }
+      if (src.mvc_addon_config && typeof src.mvc_addon_config === 'object' && !Array.isArray(src.mvc_addon_config)) {
+        safe.mvc_addon_config = normalizeAddonConfig(src.mvc_addon_config).cfg;
+      }
+      if (src.mvc_addon_keys && typeof src.mvc_addon_keys === 'object' && !Array.isArray(src.mvc_addon_keys)) {
+        const ks = { ...DEFAULT_KEYS };
+        Object.keys(DEFAULT_KEYS).forEach(k => {
+          if (Object.hasOwn(src.mvc_addon_keys, k) && typeof src.mvc_addon_keys[k] === 'string' && src.mvc_addon_keys[k].trim()) {
+            ks[k] = src.mvc_addon_keys[k].trim().slice(0, 40);
+          }
+        });
+        safe.mvc_addon_keys = ks;
+      }
+      if (src.mvc_volume !== undefined) {
+        const v = Number(parseJsonSafe(src.mvc_volume, NaN));
+        if (Number.isFinite(v) && v >= 1) safe.mvc_volume = JSON.stringify(Math.min(100, Math.max(1, Math.round(v))));
+      }
+      if (src.mvc_transform !== undefined) {
+        const rawT = parseJsonSafe(src.mvc_transform, null);
+        if (rawT && typeof rawT === 'object' && !Array.isArray(rawT)) {
+          const ratio = ['fit', 'fill', 'stretch'].includes(rawT.ratio) ? rawT.ratio : 'fit';
+          const zoom = Number.isFinite(Number(rawT.zoom)) ? clamp(Math.round(Number(rawT.zoom) * 100) / 100, 0.5, 3) : 1;
+          const rot = Number(rawT.rotation);
+          const rotation = [0, 90, 180, 270].includes(rot) ? rot : 0;
+          const flipX = Boolean(rawT.flipX);
+          safe.mvc_transform = JSON.stringify({ ratio, zoom, rotation, flipX });
+        }
+      }
+      if (src.mvc_filters !== undefined) {
+        const rawF = parseJsonSafe(src.mvc_filters, null);
+        if (rawF && typeof rawF === 'object' && !Array.isArray(rawF)) {
+          const cleanF = {};
+          Object.entries(FILTER_BOUNDS).forEach(([fk, [lo, hi]]) => {
+            if (Object.hasOwn(rawF, fk)) {
+              const n = Number(rawF[fk]);
+              if (Number.isFinite(n)) cleanF[fk] = clamp(n, lo, hi);
+            }
+          });
+          safe.mvc_filters = JSON.stringify(cleanF);
+        }
+      }
+      ['mvc_selfCorrect', 'mvc_rememberSpeed', 'mvc_audioSupport', 'mvc_startHidden', 'mvc_keepInScreen', 'mvc_keyboardShortcuts'].forEach(rk => {
+        if (src[rk] !== undefined) {
+          const b = parseJsonSafe(src[rk], null);
+          if (typeof b === 'boolean') safe[rk] = JSON.stringify(b);
+        }
+      });
+      ['mvc_defaultSpeed', 'mvc_preferredSpeed', 'mvc_last_rate'].forEach(rk => {
+        if (src[rk] !== undefined) {
+          const n = Number(parseJsonSafe(src[rk], NaN));
+          if (Number.isFinite(n)) safe[rk] = JSON.stringify(clamp(Math.round(n * 100) / 100, 0.1, 16));
+        }
+      });
+      if (src.mvc_skipSeconds !== undefined) {
+        const n = Number(parseJsonSafe(src.mvc_skipSeconds, NaN));
+        if (Number.isFinite(n)) safe.mvc_skipSeconds = JSON.stringify(clamp(Math.round(n), 1, 600));
+      }
+      if (src.mvc_autoplayMode !== undefined) {
+        const m = parseJsonSafe(src.mvc_autoplayMode, null);
+        if (typeof m === 'string' && VALID_AUTOPLAY_MODES.has(m)) safe.mvc_autoplayMode = JSON.stringify(m);
+      }
+      if (!Object.keys(safe).length) throw new Error('Empty backup');
+      if (await storageSet(safe)) {
+        await hydrateOptions();
+        showStatus('⬆️ Backup imported & applied live!');
+      }
+    } catch {
+      showStatus('⚠️ Invalid backup JSON file', true);
+    }
   });
 
   /* ==================== 8. INITIAL HYDRATION ==================== */
-  const hydrateOptions = () => {
-    storageGet(null, res => {
-      const r = res || {};
-      addonEnabled = r.mvc_addon_enabled !== false;
-      exclusiveKeys = Boolean(r.mvc_addon_exclusive_keys);
-      speedScope = r.mvc_addon_speed_scope === 'global' ? 'global' : 'site';
-      volScope = r.mvc_addon_vol_scope === 'site' ? 'site' : 'global';
-      activeSite = (r.mvc_active_site && typeof r.mvc_active_site === 'object') ? r.mvc_active_site : null;
-      siteRules = Array.isArray(r.mvc_addon_site_rules)
-        ? sanitizeRules(r.mvc_addon_site_rules)
-        : DEFAULT_SITE_RULES.map(x => Object.assign({}, x));
-      savedSpeedCount = (r.mvc_site_speeds && typeof r.mvc_site_speeds === 'object' && !Array.isArray(r.mvc_site_speeds))
-        ? Object.keys(r.mvc_site_speeds).length
-        : 0;
-      savedVolCount = (r.mvc_site_volumes && typeof r.mvc_site_volumes === 'object' && !Array.isArray(r.mvc_site_volumes))
-        ? Object.keys(r.mvc_site_volumes).length
-        : 0;
+  const hydrateOptions = async () => {
+    const r = await storageGet(null);
+    addonEnabled = r.mvc_addon_enabled !== false;
+    exclusiveKeys = Boolean(r.mvc_addon_exclusive_keys);
+    speedScope = r.mvc_addon_speed_scope === 'global' ? 'global' : 'site';
+    volScope = r.mvc_addon_vol_scope === 'site' ? 'site' : 'global';
+    activeSite = (r.mvc_active_site && typeof r.mvc_active_site === 'object') ? r.mvc_active_site : null;
+    siteRules = Array.isArray(r.mvc_addon_site_rules)
+      ? sanitizeRules(r.mvc_addon_site_rules)
+      : cloneDefaultRules();
+    savedSpeedCount = (r.mvc_site_speeds && typeof r.mvc_site_speeds === 'object' && !Array.isArray(r.mvc_site_speeds))
+      ? Object.keys(r.mvc_site_speeds).length
+      : 0;
+    savedVolCount = (r.mvc_site_volumes && typeof r.mvc_site_volumes === 'object' && !Array.isArray(r.mvc_site_volumes))
+      ? Object.keys(r.mvc_site_volumes).length
+      : 0;
 
-      coreState = {
-        selfCorrect: typeof parseJsonSafe(r.mvc_selfCorrect, true) === 'boolean' ? parseJsonSafe(r.mvc_selfCorrect, true) : true,
-        rememberSpeed: typeof parseJsonSafe(r.mvc_rememberSpeed, true) === 'boolean' ? parseJsonSafe(r.mvc_rememberSpeed, true) : true,
-        audioSupport: typeof parseJsonSafe(r.mvc_audioSupport, true) === 'boolean' ? parseJsonSafe(r.mvc_audioSupport, true) : true,
-        startHidden: typeof parseJsonSafe(r.mvc_startHidden, false) === 'boolean' ? parseJsonSafe(r.mvc_startHidden, false) : false,
-        defaultSpeed: clamp(Number(parseJsonSafe(r.mvc_defaultSpeed, 1.0)) || 1.0, 0.1, 16),
-        preferredSpeed: clamp(Number(parseJsonSafe(r.mvc_preferredSpeed, 1.8)) || 1.8, 0.1, 16)
+    const pSelf = parseJsonSafe(r.mvc_selfCorrect, true);
+    const pRem = parseJsonSafe(r.mvc_rememberSpeed, true);
+    const pAud = parseJsonSafe(r.mvc_audioSupport, true);
+    const pHid = parseJsonSafe(r.mvc_startHidden, false);
+    coreState = {
+      selfCorrect: typeof pSelf === 'boolean' ? pSelf : true,
+      rememberSpeed: typeof pRem === 'boolean' ? pRem : true,
+      audioSupport: typeof pAud === 'boolean' ? pAud : true,
+      startHidden: typeof pHid === 'boolean' ? pHid : false,
+      defaultSpeed: clamp(Number(parseJsonSafe(r.mvc_defaultSpeed, 1.0)) || 1.0, 0.1, 16),
+      preferredSpeed: clamp(Number(parseJsonSafe(r.mvc_preferredSpeed, 1.8)) || 1.8, 0.1, 16)
+    };
+
+    const { cfg, migrated: cfgMigrated } = normalizeAddonConfig(r.mvc_addon_config);
+    if (cfgMigrated) storageSet({ mvc_addon_config: cfg });
+    const keys = { ...DEFAULT_KEYS, ...(r.mvc_addon_keys || {}) };
+    const style = { ...DEFAULT_STYLE, ...(r.mvc_addon_style || {}) };
+    savedCustomCss = typeof r.mvc_addon_custom_css === 'string' ? r.mvc_addon_custom_css : '';
+    if (customCssInput) customCssInput.value = savedCustomCss;
+
+    const hashTab = (location.hash || '').replace(/^#/, '').toLowerCase();
+    const storedReq = r.mvc_options_tab;
+    const reqTab = (storedReq && typeof storedReq.tab === 'string' && Math.abs(Date.now() - Number(storedReq.ts || 0)) < 15000 && VALID_TABS.has(storedReq.tab))
+      ? storedReq.tab
+      : (VALID_TABS.has(hashTab) ? hashTab : null);
+    if (storedReq) storageRemove('mvc_options_tab');
+
+    renderPower();
+    renderStyle(style);
+    const hydrateHiddenTabs = () => {
+      renderSiteRules(true);
+      renderSiteMemory();
+      renderCore();
+      renderConfig(cfg);
+      renderExclusiveSw();
+      renderKeys(keys);
+    };
+    if (reqTab && reqTab !== 'style') {
+      flushHiddenTabs = null;
+      hydrateHiddenTabs();
+      switchTab(reqTab, false);
+    } else if (secStyle && !secStyle.classList.contains('active')) {
+      flushHiddenTabs = null;
+      hydrateHiddenTabs();
+    } else {
+      flushHiddenTabs = hydrateHiddenTabs;
+      const runDeferred = () => {
+        if (flushHiddenTabs === hydrateHiddenTabs) {
+          flushHiddenTabs = null;
+          hydrateHiddenTabs();
+        }
       };
-
-      const cfg = Object.assign({}, DEFAULT_CONFIG, r.mvc_addon_config || {});
-      const keys = Object.assign({}, DEFAULT_KEYS, r.mvc_addon_keys || {});
-      const style = Object.assign({}, DEFAULT_STYLE, r.mvc_addon_style || {});
-      if (customCssInput) customCssInput.value = typeof r.mvc_addon_custom_css === 'string' ? r.mvc_addon_custom_css : '';
-
-      const VALID_TABS = new Set(['style', 'sites', 'config', 'keys']);
-      const hashTab = (location.hash || '').replace(/^#/, '').toLowerCase();
-      const storedReq = r.mvc_options_tab;
-      const reqTab = (storedReq && typeof storedReq.tab === 'string' && Math.abs(Date.now() - Number(storedReq.ts || 0)) < 15000 && VALID_TABS.has(storedReq.tab))
-        ? storedReq.tab
-        : (VALID_TABS.has(hashTab) ? hashTab : null);
-      if (storedReq) {
-        try { extApi?.storage?.local?.remove?.('mvc_options_tab'); } catch {}
-      }
-
-      renderPower();
-      renderStyle(style);
-      const hydrateHiddenTabs = () => {
-        renderSiteRules(true);
-        renderSiteMemory();
-        renderCore();
-        renderConfig(cfg);
-        renderExclusiveSw();
-        renderKeys(keys);
-      };
-      if (reqTab && reqTab !== 'style') {
-        flushHiddenTabs = null;
-        hydrateHiddenTabs();
-        switchTab(reqTab);
-      } else if (secStyle && !secStyle.classList.contains('active')) {
-        flushHiddenTabs = null;
-        hydrateHiddenTabs();
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(runDeferred, { timeout: 250 });
       } else {
-        flushHiddenTabs = hydrateHiddenTabs;
-        requestAnimationFrame(() => {
-          setTimeout(() => {
-            if (flushHiddenTabs === hydrateHiddenTabs) {
-              flushHiddenTabs = null;
-              hydrateHiddenTabs();
-            }
-          }, 0);
-        });
+        requestAnimationFrame(() => setTimeout(runDeferred, 0));
       }
-    });
+    }
   };
 
-  extApi?.storage?.onChanged?.addListener?.((changes, area) => {
-    if (area !== 'local' && area) return;
+  (storeApi?.onChanged ?? extApi?.storage?.onChanged)?.addListener?.((changes, area) => {
+    if (area && area !== 'local') return;
     if (changes.mvc_active_site !== undefined) {
       activeSite = (changes.mvc_active_site.newValue && typeof changes.mvc_active_site.newValue === 'object')
         ? changes.mvc_active_site.newValue
@@ -1088,6 +1261,13 @@
     if (changes.mvc_addon_enabled !== undefined) {
       addonEnabled = changes.mvc_addon_enabled.newValue !== false;
       renderPower();
+    }
+    if (changes.mvc_addon_style !== undefined) {
+      renderStyle(changes.mvc_addon_style.newValue || DEFAULT_STYLE);
+    }
+    if (changes.mvc_addon_custom_css !== undefined) {
+      savedCustomCss = typeof changes.mvc_addon_custom_css.newValue === 'string' ? changes.mvc_addon_custom_css.newValue : '';
+      if (customCssInput && document.activeElement !== customCssInput) customCssInput.value = savedCustomCss;
     }
     if (changes.mvc_addon_site_rules?.newValue) {
       siteRules = sanitizeRules(changes.mvc_addon_site_rules.newValue);
@@ -1104,11 +1284,45 @@
       }
       renderSiteMemory();
     }
+    if (changes.mvc_addon_speed_scope !== undefined) {
+      speedScope = changes.mvc_addon_speed_scope.newValue === 'global' ? 'global' : 'site';
+      renderSpeedScope();
+    }
+    if (changes.mvc_addon_vol_scope !== undefined) {
+      volScope = changes.mvc_addon_vol_scope.newValue === 'site' ? 'site' : 'global';
+      renderVolScope();
+    }
+    if (changes.mvc_addon_config !== undefined) {
+      renderConfig(normalizeAddonConfig(changes.mvc_addon_config.newValue).cfg, true);
+    }
+    if (changes.mvc_addon_keys !== undefined) {
+      renderKeys({ ...DEFAULT_KEYS, ...(changes.mvc_addon_keys.newValue || {}) });
+    }
+    if (changes.mvc_addon_exclusive_keys !== undefined) {
+      exclusiveKeys = Boolean(changes.mvc_addon_exclusive_keys.newValue);
+      renderExclusiveSw();
+    }
+    let coreChanged = false;
+    CORE_BOOL_KEYS.forEach(k => {
+      const ch = changes['mvc_' + k];
+      if (ch !== undefined) {
+        const b = parseJsonSafe(ch.newValue, DEFAULT_CORE[k]);
+        if (typeof b === 'boolean') { coreState[k] = b; coreChanged = true; }
+      }
+    });
+    ['defaultSpeed', 'preferredSpeed'].forEach(k => {
+      const ch = changes['mvc_' + k];
+      if (ch !== undefined) {
+        const n = Number(parseJsonSafe(ch.newValue, NaN));
+        if (Number.isFinite(n)) { coreState[k] = clamp(Math.round(n * 100) / 100, 0.1, 16); coreChanged = true; }
+      }
+    });
+    if (coreChanged) renderCore(true);
     if (changes.mvc_options_tab?.newValue) {
       const t = changes.mvc_options_tab.newValue.tab;
-      if (t && ['style', 'sites', 'config', 'keys'].includes(t)) {
-        switchTab(t);
-        try { extApi?.storage?.local?.remove?.('mvc_options_tab'); } catch {}
+      if (t && VALID_TABS.has(t)) {
+        switchTab(t, true);
+        storageRemove('mvc_options_tab');
       }
     }
   });
