@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Open Video Controller (Crystal Pro): Speed, 300% Booster, Zoom [Mobile & PC]
 // @namespace    https://github.com/nasimul-hasan/open-video-controller
-// @version      30.2.7
+// @version      30.2.8
 // @author       Nasimul Hasan Maruf
-// @description  Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC: TLA+-Verified Smart Speed Arbitration (VSC v0.12.0), Physics Reels Engine, 120Hz Glide Speed Slider (0.1x-16x), Raw 300% Audio Booster, Audio Profiles (Voice/Night/Bass) & Mono, 1-Tap Snapshot, Frame Step, Precise A-B Loop, Time Markers, Sleep Timer (incl. End of Video), Auto-Fit Rotate/Zoom, Color Grades, Live ETA, PiP & Shortcuts.
+// @description  Ultra-light Liquid Glass HTML5 Video & Audio Controller for Mobile & PC: TLA+-Verified Smart Speed Arbitration (VSC v0.12.0), Physics Reels Engine, Precision Speed Menu (0.1x-16x), Raw 300% Audio Booster, Audio Profiles (Voice/Night/Bass) & Mono, 1-Tap Snapshot, Frame Step, Precise A-B Loop, Time Markers, Sleep Timer (incl. End of Video), Auto-Fit Rotate/Zoom, Color Grades, Live ETA, PiP & Shortcuts.
 // @homepageURL  https://github.com/nasimul-hasan/open-video-controller
 // @supportURL   https://github.com/nasimul-hasan/open-video-controller/issues
 // @license      GPL-3.0
@@ -18,6 +18,15 @@
 'use strict';
 const PCT = v => `${Math.round(v * 100)}%`;
 const PAS = { passive: true }, CAP = { capture: true, passive: true };
+const STOP_PROP = e => e.stopPropagation();
+const SPEED_FMT = (() => {
+  try { return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  catch { return { format: n => n.toFixed(2) }; }
+})();
+const ETA_FMT = (() => {
+  try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true }); }
+  catch { return null; }
+})();
 const MEDIA_EV = ['loadstart', 'emptied', 'seeking', 'seeked', 'play', 'playing', 'ended', 'loadedmetadata', 'volumechange'];
 const VOL_DESC = (() => {
   try {
@@ -40,15 +49,9 @@ const C = {
   HOLD_MS: 280,
   HOLD_VIBRATE: 12,
   DRAG_PX: 7,
-  SLIDER_SENS: 0.0045,
-  SLIDER_POW: 1.12,
-  SNAP_THRESH: 0.07,
-  SNAP_PULL: 0.85,
-  SPEED_ROWS: [[0.5, 0.75, 1.25], [1.5, 1.75, 2], [2.5, 3, 4]],
+  SPEED_ROWS: [[0.5, 0.75, 1], [1.25, 1.5, 1.75], [2, 2.5, 2.75], [3, 3.5, 4]],
   SKIPS: [5, 10, 15, 30, 60],
-  SLEEPS: [0, 15, 30, 60],
-  SNAPS: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4],
-  SPEED_TOAST_FADE: 600,
+  SLEEPS: [0, 15, 30, 45, 60],
   MUT_DEBOUNCE: 250,
   STORE_DEBOUNCE: 250,
   VIS_GUARDIAN_MS: 200,
@@ -88,7 +91,8 @@ const ICONS = {
   mic: 'M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z',
   bookmark: 'M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z',
   camera: 'M4 7a2 2 0 0 1 2-2h2.2l1.2-1.5A1.5 1.5 0 0 1 10.6 3h2.8a1.5 1.5 0 0 1 1.2.5L15.8 5H18a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0-2a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z',
-  mono: 'M12 3a7 7 0 0 0-7 7v4a3 3 0 0 0 3 3h1v-6H7v-1a5 5 0 0 1 10 0v1h-2v6h1a3 3 0 0 0 3-3v-4a7 7 0 0 0-7-7Zm0 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z'
+  mono: 'M12 3a7 7 0 0 0-7 7v4a3 3 0 0 0 3 3h1v-6H7v-1a5 5 0 0 1 10 0v1h-2v6h1a3 3 0 0 0 3-3v-4a7 7 0 0 0-7-7Zm0 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z',
+  chevron: { stroke: true, d: 'M6 9l6 6 6-6' }
 };
 
 /* ============================================================================
@@ -513,7 +517,7 @@ const IntentClassifier = (() => {
     classify(ctx) {
       if (ctx.detail && ctx.detail.origin === 'videoSpeed') return VERDICTS.SELF;
       if (ctx.readyState < 1) return VERDICTS.INIT_NOISE;
-      if (typeof ctx.rate === 'number' && !isNaN(ctx.rate) && ctx.rate <= this.minRate) return VERDICTS.INIT_NOISE;
+      if (typeof ctx.rate === 'number' && !Number.isNaN(ctx.rate) && ctx.rate <= this.minRate) return VERDICTS.INIT_NOISE;
       const { clickInWindow, keyIntent, strong } = this.intentEvidence(ctx);
       const isNormalReset = Math.abs(ctx.rate - 1.0) < NORMAL_RATE_EPSILON;
       if (strong) {
@@ -585,6 +589,7 @@ class SpeedArbitration {
     this.timedConflicts = new Set();
     this.pendingWrites = new WeakMap();
     this.echoTransactions = new WeakMap();
+    this._echoAc = new AbortController();
     this.temporaryReleaseTimers = new WeakMap();
     this.pendingTemporaryReleaseTimers = new Set();
   }
@@ -614,10 +619,18 @@ class SpeedArbitration {
   }
   observePropagatedEcho(video, event, echo) {
     this.clearEchoTransaction(video);
-    const tx = { epoch: echo.epoch, expectedRate: echo.rate, sourceEvent: event, observedRate: null, listener: null };
+    const ac = new AbortController();
+    let sig;
+    if (typeof AbortSignal?.any === 'function') {
+      sig = AbortSignal.any([this._echoAc.signal, ac.signal]);
+    } else {
+      sig = ac.signal;
+      this._echoAc.signal.addEventListener('abort', () => ac.abort(), { once: true, signal: ac.signal });
+    }
+    const tx = { epoch: echo.epoch, expectedRate: echo.rate, sourceEvent: event, observedRate: null, ac, listener: null };
     tx.listener = targetEvent => {
       if (targetEvent !== tx.sourceEvent || this.echoTransactions.get(video) !== tx) return;
-      video.removeEventListener('ratechange', tx.listener);
+      ac.abort();
       tx.listener = null;
       if (tx.epoch !== this.authorityEpoch) { this.clearEchoTransaction(video); return; }
       const observedRate = video.playbackRate;
@@ -626,15 +639,18 @@ class SpeedArbitration {
       tx.observedRate = observedRate;
     };
     this.echoTransactions.set(video, tx);
-    video.addEventListener('ratechange', tx.listener);
+    video.addEventListener('ratechange', tx.listener, { signal: sig });
   }
   clearEchoTransaction(video) {
     const tx = video && this.echoTransactions.get(video);
     if (!tx) return;
+    tx.ac?.abort();
     if (tx.listener) video.removeEventListener('ratechange', tx.listener);
     this.echoTransactions.delete(video);
   }
   clearAllEchoTransactions() {
+    this._echoAc.abort();
+    this._echoAc = new AbortController();
     this.echoTransactions = new WeakMap();
   }
   consumeEchoReaction(video, event) {
@@ -715,7 +731,7 @@ class SpeedArbitration {
   }
   noteTemporaryOverrideEnd(video) {
     const conflict = this.conflicts.get(video);
-    if (!conflict?.temporaryOverride || this.temporaryReleaseTimers.get(video)) return;
+    if (!conflict?.temporaryOverride || this.temporaryReleaseTimers.has(video)) return;
     const entry = { video, timer: null };
     entry.timer = setTimeout(() => {
       this.pendingTemporaryReleaseTimers.delete(entry);
@@ -754,7 +770,7 @@ class SpeedArbitration {
     const rawRate = video.playbackRate;
     const { state, conflict } = this.stateFor(video);
     const strongUserIntent = verdict === IntentClassifier.VERDICTS.USER_INTENT && this.classifier.hasStrongIntent({ media: video, timeStamp: event.timeStamp });
-    const releasePending = !!this.temporaryReleaseTimers.get(video);
+    const releasePending = this.temporaryReleaseTimers.has(video);
     const isStrongNonNormal = strongUserIntent && Math.abs(rawRate - 1.0) >= 0.005;
     if (state.temporaryOverride && verdict !== IntentClassifier.VERDICTS.TEMPORARY_OVERRIDE && (!strongUserIntent || (releasePending && !isStrongNonNormal))) {
       this.completeTemporaryOverride(video, rawRate, event);
@@ -773,7 +789,7 @@ class SpeedArbitration {
     }
     if (!this.hooks.isRateLockEnabled()) {
       if (verdict === IntentClassifier.VERDICTS.USER_INTENT && Number.isFinite(rawRate) && rawRate >= 0.1 && rawRate <= 16) {
-        const adopted = Number(rawRate.toFixed(2));
+        const adopted = Math.round(rawRate * 100) / 100;
         this.clearTemporaryReleaseTimer(video);
         this.classifier.consumeGesture(video);
         this.claimAuthority(adopted, { persist: true });
@@ -801,7 +817,7 @@ class SpeedArbitration {
         this.hooks.syncIndicator(video, rawRate);
         return;
       }
-      const adopted = Number(rawRate.toFixed(2));
+      const adopted = Math.round(rawRate * 100) / 100;
       if (conflict) this.clearFightTimer(conflict);
       this.clearTemporaryReleaseTimer(video);
       this.classifier.consumeGesture(video);
@@ -887,27 +903,29 @@ class MobileVideoController {
     Object.assign(this, {
       activeVideo: null, userSelectedVideo: null, userSelectedHard: false, lastUserTap: null, _pendingTap: null,
       _playSeq: 0, lastPositionedVideo: null, lastVideoSrc: '', visibleVideos: new Set(), _trackedAudios: new Set(), _earlyVideos: new Set(),
-      _observedRoots: new WeakSet(), _shadowHasVid: new WeakSet(), _observedDocs: new WeakSet(), _volGuarded: new WeakSet(), _vidMeta: new WeakMap(), _onMedia: null, _onRateChange: null,
+      _observedRoots: new WeakSet(), _observedVideos: new WeakSet(), _awaitedCustomEls: new Set(), _shadowAwaitedCustomEls: new Set(), _observedDocs: new WeakSet(), _volGuarded: new WeakSet(), _vidMeta: new WeakMap(), _videoFps: new WeakMap(), _onMedia: null, _onRateChange: null,
       audioNodes: new WeakMap(), origStyles: new WeakMap(), _origContainerPos: new WeakMap(), sharedAudioCtx: null, _sharedSheet: null,
       _fsLayer: null, _touchTap: null, _innerHasSticky: false, _storeChecked: false, _store: null,
+      _pendingSaves: new Map(), _iconCache: new Map(), _abAudioAc: null, _tlSel: null, _uidSeq: 0, _bodyObserver: null,
       currentScrollParent: null, _detCache: null, _pinCache: null,
       isUIBuilt: false, isDOMReady: false, _hiddenByUser: false, _visOverride: 'auto', _isAudioMode: false, _siteDisabled: false, _siteRule: null, _pendingVisEval: false,
       hasSetWrapPos: false, isManuallyPositioned: false,
       manualOffset: null, isCurrentVideoReels: false, hasPendingReelsBridge: false, lastSlideContainer: null,
       needsSlideSettle: false, isPageSwiping: false, isGliding: false, _inGlideEnd: false, _lastAutoSettle: '', _lastWheelGlide: 0, memoryGraceGen: 0, candRetryCount: 0,
       mode: 'idle', suppressTapUntil: 0, _abortGesture: null, _abortDrag: null, activeTab: 'audio',
-      isTicking: false, isTickingDrag: false, isTickingSlider: false, boosterEnabled: false, voiceClarity: false, audioProfile: 'off', monoAudio: false,
+      isTicking: false, isTickingDrag: false, boosterEnabled: false, voiceClarity: false, audioProfile: 'off', monoAudio: false,
       sleepMins: 0, sleepEndAt: 0, sleepEndOfVideo: false, _sleepEndMaxT: 0, _sleepFadeSpan: 5000, _sleepFading: false, _sleepRestores: [], _menuPrewarmScheduled: false,
+      _abVfcId: null, _abVfcVideo: null,
       isTempSpeedBoost: false, isInternalChange: false, lastRealUserEvent: Date.now(), longPressDirection: 0,
-      lastSnappedValue: null, lastCustomRateBeforeReset: 1.8, _speedBeforeReset: null, _hasSessionSpeed: false, _sessionRate: 1.0, _hasSavedRate: false,
+      lastCustomRateBeforeReset: 1.8, _speedBeforeReset: null, _hasSessionSpeed: false, _sessionRate: 1.0, _hasSavedRate: false,
       _initRateApplied: new WeakMap(), _initObservedSrc: new WeakMap(), _nativeTempHold: false, _lastKeySig: '',
       _lastPlayIcon: '', _lastMutedIcon: null,
-      _lastSpeedTxt: '', _lastSpeedToastTxt: '', _speedToastVis: false, _lastSnappedFlag: false, _uiOpacity: '', _panelMeasured: false,
+      _lastSpeedTxt: '', _uiOpacity: '', _panelMeasured: false,
       _lastContainerCheck: 0, _bodyStaticCache: { val: false, time: 0 }, _lastHref: location.href, _onUrlChange: null,
       volFightCount: 0, lastVolFightTime: 0,
       volFightPauseUntil: 0, _loudClampCount: 0, _loudClampWin: 0, _internalVolWrite: false, _allowSiteVolUntil: 0, _isDraggingSiteVol: false, _isDraggingOwnVol: false,
       currentPos: { x: 0, y: 0 }, ui: { width: 204, height: 34 }, timers: {},
-      dragData: { isDragging: false, pointerId: null }, sliderData: { isSliding: false },
+      dragData: { isDragging: false, pointerId: null },
       touchSwipeData: { tracking: false, startX: 0, startY: 0, lastEndTime: 0 },
       abLoop: { a: null, b: null, active: false },
       marker: { time: null, returnTo: null }
@@ -934,6 +952,7 @@ class MobileVideoController {
     });
     this.timeUpdateHandler = this.handleTimeUpdate.bind(this);
     this.boundScrollHandler = this.onScrollChange.bind(this);
+    this.boundScrollEndHandler = this.onScrollEnd.bind(this);
     this.debouncedMutationEval = this.debounce(() => this.evaluateActive(), C.MUT_DEBOUNCE);
     this.debouncedIntersectionEval = this.debounce(() => this.evaluateActive(), 65);
     this.loadSettings();
@@ -978,13 +997,17 @@ class MobileVideoController {
     };
   }
 
-  clr(name) { clearTimeout(this.timers[name]); this.timers[name] = null; }
+  clr(name) {
+    clearTimeout(this.timers[name]);
+    this.timers[name] = null;
+    if (name.startsWith('save_')) this._pendingSaves?.delete(name.slice(5));
+  }
   debounce(fn, ms) { let id; return (...a) => { clearTimeout(id); id = setTimeout(() => fn(...a), ms); }; }
   stopEv(el, evs = ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) {
-    evs.forEach(ev => el.addEventListener(ev, e => e.stopPropagation(), PAS));
+    evs.forEach(ev => el.addEventListener(ev, STOP_PROP, PAS));
   }
   clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  clampTime(t) { return this.clamp(t, 0, this.activeVideo?.duration || Infinity); }
+  clampTime(t) { return this.clamp(t, 0, Number.isFinite(this.activeVideo?.duration) ? this.activeVideo.duration : Infinity); }
   setSliderFill(sl) {
     if (!sl) return;
     const lo = parseFloat(sl.min) || 0, hi = parseFloat(sl.max) || 100, v = parseFloat(sl.value) || 0;
@@ -1004,8 +1027,12 @@ class MobileVideoController {
         ev.preventDefault();
       }
     };
-    window.addEventListener('click', eat, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener('click', eat, { capture: true }), ms);
+    if (typeof AbortSignal?.timeout === 'function') {
+      window.addEventListener('click', eat, { capture: true, once: true, signal: AbortSignal.timeout(ms) });
+    } else {
+      window.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', eat, { capture: true }), ms);
+    }
   }
 
   abortActiveGesture() {
@@ -1023,14 +1050,29 @@ class MobileVideoController {
     this.timers.internalChange = setTimeout(() => { this.isInternalChange = false; }, 60);
   }
 
-  safeInit(retries = 0) {
+  safeInit() {
     if (!(document.documentElement instanceof HTMLElement)) return;
-    if (!document.body) {
-      if (retries < 25) setTimeout(() => this.safeInit(retries + 1), 40);
-      else window.addEventListener('load', () => { if (document.body) this.init(); }, { once: true });
+    if (document.body) {
+      this._bodyObserver?.disconnect(); this._bodyObserver = null;
+      this.init();
       return;
     }
-    this.init();
+    if (!this._bodyObserver && typeof MutationObserver === 'function') {
+      const mo = new MutationObserver(() => {
+        if (document.body) {
+          mo.disconnect();
+          if (this._bodyObserver === mo) this._bodyObserver = null;
+          this.init();
+        }
+      });
+      this._bodyObserver = mo;
+      mo.observe(document.documentElement, { childList: true });
+      window.addEventListener('load', () => {
+        mo.disconnect();
+        if (this._bodyObserver === mo) this._bodyObserver = null;
+        if (document.body) this.init();
+      }, { once: true });
+    }
   }
 
   _getElementViewportRect(el) {
@@ -1096,7 +1138,9 @@ class MobileVideoController {
     if (!sh || !root || !('adoptedStyleSheets' in root)) return false;
     try {
       const cur = root.adoptedStyleSheets;
-      if (!cur.includes(sh)) root.adoptedStyleSheets = [...cur, sh];
+      if (!cur.includes(sh)) {
+        try { cur.push(sh); } catch { root.adoptedStyleSheets = [...cur, sh]; }
+      }
       return true;
     } catch { return false; }
   }
@@ -1134,7 +1178,7 @@ class MobileVideoController {
     const body = document.body;
     if (body) {
       if (this.ui.wrap?.parentElement === layer) body.appendChild(this.ui.wrap);
-      [this.ui.backdrop, this.ui.toast, this.ui.speedToast, this.ui.speedMenu, this.ui.skipMenu, this.ui.settingsMenu].forEach(el => {
+      [this.ui.backdrop, this.ui.toast, this.ui.speedMenu, this.ui.skipMenu, this.ui.settingsMenu].forEach(el => {
         if (el?.parentElement === layer) body.appendChild(el);
       });
     }
@@ -1159,12 +1203,18 @@ class MobileVideoController {
     return this.ensureContainerStyles(fs) ? fs : null;
   }
 
-  _isEditable(el) {
+  _isEditable(el, key = null) {
     let cur = el;
     for (let d = 0; cur && d < 16; d++) {
       if (cur.nodeType === 1) {
         const tag = cur.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || cur.isContentEditable) return true;
+        if (tag === 'INPUT') {
+          const tp = (cur.type || '').toLowerCase();
+          if (tp === 'range') return key === null ? true : /^(Arrow|Page|Home$|End$)/.test(key);
+          if (tp === 'button' || tp === 'submit' || tp === 'reset' || tp === 'checkbox' || tp === 'radio' || tp === 'file') return false;
+          return true;
+        }
+        if (tag === 'TEXTAREA' || tag === 'SELECT' || cur.isContentEditable) return true;
         if (cur.matches?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"]')) return true;
       }
       cur = this.getComposedParentElement(cur);
@@ -1172,10 +1222,22 @@ class MobileVideoController {
     return false;
   }
 
-  _isEditableFocused() {
+  _isEditableFocused(key = null) {
     let ae = document.activeElement, sr;
     for (let d = 0; ae && (sr = this._getSR(ae))?.activeElement && d < 12; d++) ae = sr.activeElement;
-    return this._isEditable(ae);
+    return this._isEditable(ae, key);
+  }
+
+  _isElementVisible(el, minOpacity = 0) {
+    if (!el?.isConnected) return false;
+    if (typeof el.checkVisibility === 'function') {
+      try {
+        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return false;
+        return minOpacity > 0 ? parseFloat(getComputedStyle(el).opacity) > minOpacity : true;
+      } catch {}
+    }
+    const st = getComputedStyle(el);
+    return st.visibility !== 'hidden' && st.display !== 'none' && parseFloat(st.opacity) > minOpacity;
   }
 
   _hasStickyInsideScroller(v, sp) {
@@ -1217,17 +1279,16 @@ class MobileVideoController {
     const own = Object.getOwnPropertyDescriptor(v, 'volume');
     if (own && !own.configurable) return;
     try {
-      const self = this;
       const getVol = () => VOL_DESC.get.call(v);
       const setVol = val => {
-        if (self._siteDisabled || self._internalVolWrite || self._sleepFading || !self.settings.hasCustomVol) {
+        if (this._siteDisabled || this._internalVolWrite || this._sleepFading || !this.settings.hasCustomVol) {
           return VOL_DESC.set.call(v, val);
         }
-        const userSite = v === self.activeVideo && (self._isDraggingSiteVol || Date.now() < self._allowSiteVolUntil);
+        const userSite = v === this.activeVideo && (this._isDraggingSiteVol || Date.now() < this._allowSiteVolUntil);
         if (userSite) return VOL_DESC.set.call(v, val);
         const n = Number(val);
         if (!Number.isFinite(n) || n < 0 || n > 1) return VOL_DESC.set.call(v, val);
-        const want = self.clamp(self.settings.volume, 0, 100) / 100;
+        const want = this.clamp(this.settings.volume, 0, 100) / 100;
         return VOL_DESC.set.call(v, n <= want ? n : want);
       };
       Object.defineProperty(v, 'volume', { configurable: true, get: getVol, set: setVol });
@@ -1273,7 +1334,7 @@ class MobileVideoController {
 
   _shouldIgnoreMedia(v, rect = null) {
     if (!v || v.dataset?.mvcSnapClone) return true;
-    if (typeof MediaStream === 'function' && v.srcObject instanceof MediaStream) return true;
+    if (v.srcObject && (typeof v.srcObject.getTracks === 'function' || (typeof MediaStream === 'function' && v.srcObject instanceof MediaStream))) return true;
     const h = (location.hostname || '').toLowerCase();
     if (v.tagName === 'VIDEO') {
       if ((this._hostMatches('youtube.com') || this._hostMatches('youtube-nocookie.com')) && (v.classList?.contains('video-thumbnail') || Boolean(v.closest?.('.ytp-ad-player-overlay')))) return true;
@@ -1332,9 +1393,7 @@ class MobileVideoController {
         if (e.type === 'emptied') return;
       }
       if (this._siteDisabled) {
-        if ((e.type === 'play' || e.type === 'playing') && this.sharedAudioCtx?.state === 'suspended' && this.audioNodes.get(v)) {
-          this.sharedAudioCtx.resume().catch(() => {});
-        }
+        if ((e.type === 'play' || e.type === 'playing') && this.audioNodes.get(v)) this._resumeAudioCtx();
         if (tag === 'VIDEO' && !this.isDOMReady) this._earlyVideos.add(v);
         return;
       }
@@ -1346,8 +1405,8 @@ class MobileVideoController {
         const userSiteVolA = v === this.activeVideo && (this._isDraggingSiteVol || Date.now() < this._allowSiteVolUntil);
         if (e.type !== 'ended' && !userSiteVolA && (e.type !== 'volumechange' || v !== this.activeVideo)) this._enforceCustomVolume(v);
         if (!this.isDOMReady || !document.body) return;
-        if ((e.type === 'play' || e.type === 'playing') && this.sharedAudioCtx?.state === 'suspended' && (this.audioNodes.get(v) || this.boosterEnabled || this.voiceClarity || this.audioProfile !== 'off' || this.monoAudio)) {
-          this.sharedAudioCtx.resume().catch(() => {});
+        if ((e.type === 'play' || e.type === 'playing') && (this.audioNodes.get(v) || this.boosterEnabled || this.voiceClarity || this.audioProfile !== 'off' || this.monoAudio)) {
+          this._resumeAudioCtx();
         }
         if (e.type === 'loadstart') return;
         if (e.type === 'ended') { const m = this._vidMeta.get(v) || {}; m.endedAt = Date.now(); this._vidMeta.set(v, m); return; }
@@ -1370,8 +1429,8 @@ class MobileVideoController {
       if (!this.isUIBuilt && inVp) this.wakeUpUI();
       if (e.type !== 'volumechange' && e.type !== 'ended' && e.type !== 'loadstart') {
         if (inVp || this.activeVideo === v) this._applyInitialSpeedIfNeeded(v, e.type);
-        if (this.sharedAudioCtx?.state === 'suspended' && (this.audioNodes.get(v) || this.boosterEnabled || this.voiceClarity || this.audioProfile !== 'off' || this.monoAudio)) {
-          this.sharedAudioCtx.resume().catch(() => {});
+        if (this.audioNodes.get(v) || this.boosterEnabled || this.voiceClarity || this.audioProfile !== 'off' || this.monoAudio) {
+          this._resumeAudioCtx();
         }
       }
       this.ensureVideoObservers();
@@ -1444,7 +1503,6 @@ class MobileVideoController {
       if (foundVid) this.evaluateActive();
     };
     document.addEventListener('pointerdown', onShadowTap, CAP);
-    document.addEventListener('touchstart', onShadowTap, CAP);
   }
 
   _triggerNavCheck() {
@@ -1474,7 +1532,10 @@ class MobileVideoController {
     this._lastNavUrl = location.pathname + location.search;
     this._lastHref = location.href;
     const onNav = () => {
-      this._lastHref = location.href;
+      const href = location.href;
+      const changed = href !== this._lastHref;
+      this._lastHref = href;
+      if (changed) this._onUrlChange?.();
       this._triggerNavCheck();
     };
     window.addEventListener('popstate', onNav, PAS);
@@ -1494,34 +1555,77 @@ class MobileVideoController {
     if (this._onRateChange) sr.addEventListener('ratechange', this._onRateChange, true);
   }
 
-  _scanShadowRoot(sr, evalNow = true) {
-    if (!sr || sr.nodeType !== 11 || !sr.host || this._siteDisabled) return false;
+  _awaitCustomElement(el, inShadow = false) {
+    const reg = window.customElements;
+    const name = el?.localName;
+    if (!reg || typeof reg.get !== 'function' || typeof reg.whenDefined !== 'function' || !name || !name.includes('-') || name.startsWith('mvc-')) return;
+    try { if (reg.get(name)) return; } catch { return; }
+    if (inShadow || (el.getRootNode && el.getRootNode() !== document)) this._shadowAwaitedCustomEls.add(name);
+    if (this._awaitedCustomEls.has(name)) return;
+    this._awaitedCustomEls.add(name);
+    reg.whenDefined(name).then(() => {
+      this._awaitedCustomEls.delete(name);
+      const fromShadow = this._shadowAwaitedCustomEls.delete(name);
+      if (this._siteDisabled || !this.isDOMReady || !document.body) return;
+      if (!fromShadow) {
+        const els = document.getElementsByTagName(name);
+        let hasSR = false;
+        for (let i = 0; i < els.length; i++) {
+          if (this._getSR(els[i])) { hasSR = true; break; }
+        }
+        if (!hasSR) return;
+      }
+      if (this._scanSubtreeShadows(document.body, { left: 400 })) this.evaluateActive();
+    }, () => {
+      this._awaitedCustomEls.delete(name);
+      this._shadowAwaitedCustomEls.delete(name);
+    });
+  }
+
+  _scanShadowRoot(sr, evalNow = true, depth = 0) {
+    if (!sr || sr.nodeType !== 11 || !sr.host || this._siteDisabled || depth > 4) return false;
     this._observeShadowRoot(sr);
+    let found = false;
     const auds = this.settings?.audioSupport ? sr.querySelectorAll?.('audio') : null;
     if (auds?.length) {
       for (let j = 0; j < auds.length; j++) {
-        if (!this._shouldIgnoreMedia(auds[j])) this._trackedAudios.add(auds[j]);
+        if (!this._shouldIgnoreMedia(auds[j])) {
+          this._enforceCustomVolume(auds[j]);
+          this._trackedAudios.add(auds[j]);
+          found = true;
+        }
       }
     }
-    if (this._shadowHasVid.has(sr)) return Boolean(auds?.length);
     const vs = sr.querySelectorAll?.('video');
-    if (!vs?.length) return Boolean(auds?.length);
-    if (!this.isDOMReady || !document.body) {
-      for (let j = 0; j < vs.length; j++) this._earlyVideos.add(vs[j]);
-      return false;
+    if (vs?.length) {
+      if (!this.isDOMReady || !document.body) {
+        for (let j = 0; j < vs.length; j++) this._earlyVideos.add(vs[j]);
+        return false;
+      }
+      if (!this.isUIBuilt) this.wakeUpUI();
+      this.ensureVideoObservers();
+      for (let j = 0; j < vs.length; j++) {
+        const v = vs[j];
+        if (this._shouldIgnoreMedia(v)) continue;
+        this._enforceCustomVolume(v);
+        if (!this._observedVideos.has(v)) {
+          this._observedVideos.add(v);
+          this.intersectionObserver.observe(v);
+        }
+        if (this.isVideoInViewport(v)) this.visibleVideos.add(v);
+        found = true;
+      }
     }
-    this._shadowHasVid.add(sr);
-    if (!this.isUIBuilt) this.wakeUpUI();
-    this.ensureVideoObservers();
-    for (let j = 0; j < vs.length; j++) {
-      const v = vs[j];
-      if (this._shouldIgnoreMedia(v)) continue;
-      this._enforceCustomVolume(v);
-      this.intersectionObserver.observe(v);
-      if (this.isVideoInViewport(v)) this.visibleVideos.add(v);
+    if (depth < 4 && typeof document.createTreeWalker === 'function') {
+      const tw = document.createTreeWalker(sr, NodeFilter.SHOW_ELEMENT);
+      for (let i = 0, c = tw.nextNode(); c && i < 60; i++, c = tw.nextNode()) {
+        const nsr = this._getSR(c);
+        if (nsr) { if (this._scanShadowRoot(nsr, false, depth + 1)) found = true; }
+        else if (c.tagName.includes('-')) this._awaitCustomElement(c, true);
+      }
     }
-    if (evalNow) this.evaluateActive();
-    return true;
+    if (found && evalNow) this.evaluateActive();
+    return found;
   }
 
   _scanAccessibleIframes(root = document) {
@@ -1544,15 +1648,27 @@ class MobileVideoController {
           if (vs?.length) {
             if (!this.isUIBuilt && !this._siteDisabled) this.wakeUpUI();
             this.ensureVideoObservers();
+            const fWide = f.getBoundingClientRect().width >= 140;
             for (let j = 0; j < vs.length; j++) {
-              if (!this._shouldIgnoreMedia(vs[j]) && f.getBoundingClientRect().width >= 140) { this.visibleVideos.add(vs[j]); found = true; }
+              const v = vs[j];
+              if (this._shouldIgnoreMedia(v)) continue;
+              this._enforceCustomVolume(v);
+              if (!this._observedVideos.has(v)) {
+                this._observedVideos.add(v);
+                try { this.intersectionObserver.observe(v); } catch {}
+              }
+              if (fWide) { this.visibleVideos.add(v); found = true; }
             }
           }
           if (this.settings.audioSupport) {
             const as = doc.querySelectorAll?.('audio');
             if (as?.length) {
               for (let j = 0; j < as.length; j++) {
-                if (!this._shouldIgnoreMedia(as[j])) { this._trackedAudios.add(as[j]); found = true; }
+                if (!this._shouldIgnoreMedia(as[j])) {
+                  this._enforceCustomVolume(as[j]);
+                  this._trackedAudios.add(as[j]);
+                  found = true;
+                }
               }
             }
           }
@@ -1566,14 +1682,16 @@ class MobileVideoController {
     if (!root || root.nodeType !== 1 || budget.left <= 0 || this._siteDisabled) return false;
     let found = false;
     let sr;
-    if (root.tagName.includes('-') && (sr = this._getSR(root)) && this._scanShadowRoot(sr, false)) found = true;
+    if ((sr = this._getSR(root))) { if (this._scanShadowRoot(sr, false)) found = true; }
+    else if (root.tagName.includes('-')) this._awaitCustomElement(root, false);
     if (root.firstElementChild !== null && root.getElementsByTagName) {
       const all = root.getElementsByTagName('*');
       const lim = Math.min(all.length, budget.left);
       budget.left -= lim;
       for (let i = 0; i < lim; i++) {
         const c = all[i];
-        if (c.tagName.includes('-') && (sr = this._getSR(c)) && this._scanShadowRoot(sr, false)) found = true;
+        if ((sr = this._getSR(c))) { if (this._scanShadowRoot(sr, false)) found = true; }
+        else if (c.tagName.includes('-')) this._awaitCustomElement(c, false);
       }
     }
     return found;
@@ -1593,23 +1711,21 @@ class MobileVideoController {
     this._siteDisabled = Boolean(this._siteRule && this._siteRule.enabled === false);
     if (this._siteDisabled) {
       this._cancelSleepTimer(true);
-      const prevV = this.activeVideo;
-      if (prevV) {
-        this.boosterEnabled = false; this.voiceClarity = false; this.audioProfile = 'off'; this.monoAudio = false;
-        const nd = this.audioNodes.get(prevV);
+      this.boosterEnabled = false; this.voiceClarity = false; this.audioProfile = 'off'; this.monoAudio = false;
+      for (const m of this._getTrackedMedia(false)) {
+        const nd = this.audioNodes.get(m);
         if (nd?.gainNode) this._setGainValue(nd, 1, false);
         if (nd?.hp && nd?.vocal && this.sharedAudioCtx) {
           const t = this.sharedAudioCtx.currentTime;
-          nd.hp.frequency.setTargetAtTime(10, t, 0.01);
-          if (nd.bass) nd.bass.gain.setTargetAtTime(0, t, 0.01);
-          nd.vocal.gain.setTargetAtTime(0, t, 0.01);
+          this._rampParam(nd.hp.frequency, 10, t, 0.01);
+          if (nd.bass) this._rampParam(nd.bass.gain, 0, t, 0.01);
+          this._rampParam(nd.vocal.gain, 0, t, 0.01);
         }
-        this._syncAudioRouting(prevV);
-        this._removeVolumeGuard(prevV);
-        this.setActiveVideo(null, { immediateHide: true });
+        if (nd) this._syncAudioRouting(m);
+        this._removeVolumeGuard(m);
       }
-      this.visibleVideos.forEach(v => this._removeVolumeGuard(v));
-      this._trackedAudios.forEach(a => this._removeVolumeGuard(a));
+      this._scheduleAudioSuspend();
+      if (this.activeVideo) this.setActiveVideo(null, { immediateHide: true });
       this._earlyVideos.clear();
       if (this.ui.wrap?.parentElement) this._restoreContainerPosition(this.ui.wrap.parentElement);
       if (this.anyMenuOpen()) this.hideAllMenus();
@@ -1617,25 +1733,27 @@ class MobileVideoController {
       return;
     }
     if (prevDisabled && this.isDOMReady && document.body) {
+      this._observedVideos = new WeakSet();
       if (!this.mutationObserver) this.setupObservers();
       else {
         const vs = document.querySelectorAll('video');
         if (vs.length) {
           this.wakeUpUI(); this.ensureVideoObservers();
-          vs.forEach(v => { if (!this._shouldIgnoreMedia(v)) { this._enforceCustomVolume(v); this.intersectionObserver.observe(v); if (this.isVideoInViewport(v)) this.visibleVideos.add(v); } });
+          vs.forEach(v => { if (!this._shouldIgnoreMedia(v)) { this._enforceCustomVolume(v); this._observedVideos.add(v); this.intersectionObserver.observe(v); if (this.isVideoInViewport(v)) this.visibleVideos.add(v); } });
         }
         if (this._earlyVideos.size) {
           this.ensureVideoObservers();
           for (const v of this._earlyVideos) {
             if (v?.isConnected && !this._shouldIgnoreMedia(v)) {
-              this._enforceCustomVolume(v); this.intersectionObserver.observe(v);
+              this._enforceCustomVolume(v); this._observedVideos.add(v); this.intersectionObserver.observe(v);
               if (this.isVideoInViewport(v)) this.visibleVideos.add(v);
             }
           }
           this._earlyVideos.clear();
         }
-        if (this.settings.audioSupport) document.querySelectorAll('audio').forEach(a => { if (!this._shouldIgnoreMedia(a)) this._trackedAudios.add(a); });
+        if (this.settings.audioSupport) document.querySelectorAll('audio').forEach(a => { if (!this._shouldIgnoreMedia(a)) { this._enforceCustomVolume(a); this._trackedAudios.add(a); } });
         this._scanSubtreeShadows(document.body, { left: 400 });
+        this._scanAccessibleIframes(document);
         this.evaluateActive();
       }
     } else if (this._siteRule?.speed !== prevSpeed && !this._hasSessionSpeed && this.activeVideo) {
@@ -1648,6 +1766,7 @@ class MobileVideoController {
   _attachWakeHooks() {
     const onWake = ev => {
       if (document.hidden) {
+        this._flushPendingSaves();
         this.abortActiveGesture();
         this._endNativeTempHold();
         this._stopABRaf();
@@ -1725,7 +1844,7 @@ class MobileVideoController {
   _purgeDeadOrphans() {
     if (this.isUIBuilt) return;
     try {
-      document.querySelectorAll('.mvc-ui-wrap, .mvc-menu, .mvc-backdrop, .mvc-toast, .mvc-speed-toast, .mvc-fs-layer, #mvc-styles').forEach(n => n.remove());
+      document.querySelectorAll('.mvc-ui-wrap, .mvc-menu, .mvc-backdrop, .mvc-toast, .mvc-fs-layer, #mvc-styles').forEach(n => n.remove());
     } catch {}
   }
 
@@ -1838,7 +1957,7 @@ class MobileVideoController {
         }
         return;
       }
-      const fv = this.activeVideo, vr = fv.getBoundingClientRect();
+      const fv = this.activeVideo, vr = this._getElementViewportRect(fv);
       if (vr.width < 40 || vr.height < 40) {
         stableFrames = 0; stableStart = null; lastTop = null; lastBot = null;
         if (elapsed < 650) { this.timers.glideRaf = requestAnimationFrame(step); return; }
@@ -1873,7 +1992,7 @@ class MobileVideoController {
     const fs = this.fsEl(), m = this._getFsMount(fs);
     if (!this._getSR(fs)) this._cleanupFsLayer();
     if (m) return m;
-    const dlg = this.activeVideo && this.findMatchingComposedAncestor(this.activeVideo, 'dialog[open]');
+    const dlg = this.activeVideo && this.findMatchingComposedAncestor(this.activeVideo, this._topLayerSelector());
     if (dlg && this.ensureContainerStyles(dlg)) return dlg;
     return document.body;
   }
@@ -1882,9 +2001,9 @@ class MobileVideoController {
     const root = this.getOverlayRoot();
     if (!root) return;
     const prevP = this.ui.backdrop?.parentElement;
-    if (prevP && prevP !== root && prevP.tagName === 'DIALOG' && !prevP.open && this.anyMenuOpen()) this.hideAllMenus();
+    if (prevP && prevP !== root && ((prevP.tagName === 'DIALOG' && !prevP.open) || (prevP.hasAttribute?.('popover') && this._topLayerSelector().includes('popover') && !prevP.matches?.(':popover-open'))) && this.anyMenuOpen()) this.hideAllMenus();
     if (root !== document.body) this.ensureContainerStyles(root);
-    [this.ui.backdrop, this.ui.toast, this.ui.speedToast, this.ui.speedMenu, this.ui.skipMenu, this.ui.settingsMenu].forEach(el => {
+    [this.ui.backdrop, this.ui.toast, this.ui.speedMenu, this.ui.skipMenu, this.ui.settingsMenu].forEach(el => {
       if (el && el.parentElement !== root) root.appendChild(el);
     });
   }
@@ -1958,10 +2077,9 @@ class MobileVideoController {
       else if (!this._siteDisabled && (v === this.activeVideo || !this.activeVideo?.isConnected)) {
         this._arb.observePropagatedEcho(v, event, echo);
       }
-      if (this.mode !== 'slide' && v === this.activeVideo) { this.updateSpeedDisplay(); this.updateStatusLED(); }
+      if (v === this.activeVideo) { this.updateSpeedDisplay(); this.updateStatusLED(); }
       return;
     }
-    if (this.mode === 'slide' && v === this.activeVideo) return;
 
     if (this._siteDisabled || this._shouldIgnoreMedia(v)) {
       this._arb.clearEchoTransaction(v);
@@ -1979,7 +2097,7 @@ class MobileVideoController {
       return;
     }
 
-    if (this.mode === 'slide' || this.isTempSpeedBoost) {
+    if (this.isTempSpeedBoost) {
       if (v === this.activeVideo) { this.updateSpeedDisplay(); this.updateStatusLED(); }
       return;
     }
@@ -2001,7 +2119,7 @@ class MobileVideoController {
       this._nativeTempHold = this._arb.isTemporaryOverride(v);
       this.updateSpeedDisplay();
       this.updateStatusLED();
-      if (this.mode !== 'slide') this.showUI();
+      this.showUI();
     }
   }
 
@@ -2021,7 +2139,7 @@ class MobileVideoController {
   }
 
   _applyInitialSpeedIfNeeded(v, earlyType = null) {
-    if (!v || earlyType === 'loadstart' || this.mode === 'slide' || this.isTempSpeedBoost || this._arb.isTemporaryOverride(v)) return;
+    if (!v || earlyType === 'loadstart' || this.isTempSpeedBoost || this._arb.isTemporaryOverride(v)) return;
     const srcKey = v.currentSrc || v.src || '__nosrc__';
     if ((earlyType === null || earlyType === 'loadedmetadata') && this._initObservedSrc.get(v) !== srcKey) {
       this._initObservedSrc.set(v, srcKey);
@@ -2107,7 +2225,7 @@ class MobileVideoController {
 
   seekToTime(v, targetSec) {
     if (!v) return;
-    const t = this.clamp(Number.isFinite(targetSec) ? targetSec : 0, 0, v.duration || Infinity);
+    const t = this.clamp(Number.isFinite(targetSec) ? targetSec : 0, 0, Number.isFinite(v.duration) ? v.duration : Infinity);
     const now = performance.now();
     this._arb.classifier.observeSeek(v, now);
     this._arb.onUserSeek(v, now);
@@ -2253,7 +2371,7 @@ class MobileVideoController {
     const filters = {};
     if (rawF && typeof rawF === 'object' && !Array.isArray(rawF)) {
       for (const k of Object.keys(C.FILTERS)) {
-        if (Object.prototype.hasOwnProperty.call(rawF, k)) {
+        if (Object.hasOwn(rawF, k)) {
           const [lo, hi, def] = C.FILTERS[k];
           const n = num(rawF[k], lo, hi, NaN);
           if (Number.isFinite(n) && Math.abs(n - def) >= 0.01) filters[k] = n;
@@ -2276,6 +2394,7 @@ class MobileVideoController {
       defaultSpeed,
       preferredSpeed: num(read('mvc_preferredSpeed', 1.8), 0.1, 16, 1.8),
       last_rate: num(read('mvc_last_rate', defaultSpeed), 0.1, 16, defaultSpeed),
+      speedMenuCompact: bool(read('mvc_speedMenuCompact', false), false),
       hasCustomVol, volume, transform, filters
     };
     this.lastVolume = volume > 0 ? volume : 100;
@@ -2286,12 +2405,29 @@ class MobileVideoController {
 
   saveSetting(key, val, immediate = false) {
     this.settings[key] = val;
-    clearTimeout(this.timers[`save_${key}`]);
+    this.clr(`save_${key}`);
     const store = this._getStore();
     if (!store) return;
-    const write = () => { try { store.setItem(`mvc_${key}`, JSON.stringify(val)); } catch {} };
+    const write = () => {
+      this.timers[`save_${key}`] = null;
+      this._pendingSaves.delete(key);
+      try { store.setItem(`mvc_${key}`, JSON.stringify(val)); } catch {}
+    };
     if (immediate) write();
-    else this.timers[`save_${key}`] = setTimeout(write, C.STORE_DEBOUNCE);
+    else {
+      this._pendingSaves.set(key, write);
+      this.timers[`save_${key}`] = setTimeout(write, C.STORE_DEBOUNCE);
+    }
+  }
+
+  _flushPendingSaves() {
+    if (!this._pendingSaves?.size) return;
+    const fns = [...this._pendingSaves.values()];
+    this._pendingSaves.clear();
+    for (const k of Object.keys(this.timers)) {
+      if (k.startsWith('save_')) this.clr(k);
+    }
+    for (let i = 0; i < fns.length; i++) fns[i]();
   }
 
   createEl(tag, cls, props = {}) {
@@ -2307,10 +2443,9 @@ class MobileVideoController {
   shieldMenuEvents(menuEl) {
     const mark = () => { menuEl._mvcPointerDownSeen = true; };
     menuEl.addEventListener('pointerdown', mark, CAP);
-    menuEl.addEventListener('touchstart', mark, CAP);
     menuEl.addEventListener('click', e => {
       if (!menuEl._mvcPointerDownSeen && e.detail !== 0 && performance.now() - (menuEl._mvcOpenedAt || 0) < 450) {
-        e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+        e.preventDefault(); e.stopImmediatePropagation();
       }
     }, { capture: true });
     menuEl.addEventListener('contextmenu', e => {
@@ -2321,40 +2456,42 @@ class MobileVideoController {
   }
 
   getIcon(name, size = 18) {
-    const NS = 'http://www.w3.org/2000/svg';
-    const def = ICONS[name];
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
+    let tpl = this._iconCache.get(name);
+    if (!tpl) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const def = ICONS[name];
+      tpl = document.createElementNS(NS, 'svg');
+      tpl.setAttribute('viewBox', '0 0 24 24');
+      tpl.setAttribute('aria-hidden', 'true');
+      if (name === 'play') tpl.classList.add('mvc-ico-play');
+      if (def && typeof def === 'object' && def.stroke) {
+        tpl.setAttribute('fill', 'none');
+        tpl.setAttribute('stroke', 'currentColor');
+        tpl.setAttribute('stroke-width', '2.1');
+        tpl.setAttribute('stroke-linecap', 'round');
+        tpl.setAttribute('stroke-linejoin', 'round');
+        if (def.circle) {
+          const c = document.createElementNS(NS, 'circle');
+          c.setAttribute('cx', String(def.circle[0]));
+          c.setAttribute('cy', String(def.circle[1]));
+          c.setAttribute('r', String(def.circle[2]));
+          tpl.appendChild(c);
+        }
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', def.d || '');
+        tpl.appendChild(p);
+      } else {
+        tpl.setAttribute('fill', 'currentColor');
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', typeof def === 'string' ? def : '');
+        tpl.appendChild(p);
+      }
+      this._iconCache.set(name, tpl);
+    }
+    const svg = tpl.cloneNode(true);
     svg.setAttribute('width', String(size));
     svg.setAttribute('height', String(size));
     svg.style.width = svg.style.height = `${size}px`;
-    svg.style.pointerEvents = 'none';
-    if (name === 'play') svg.classList.add('mvc-ico-play');
-    if (def && typeof def === 'object' && def.stroke) {
-      svg.setAttribute('fill', 'none');
-      svg.setAttribute('stroke', 'currentColor');
-      svg.setAttribute('stroke-width', '2.1');
-      svg.setAttribute('stroke-linecap', 'round');
-      svg.setAttribute('stroke-linejoin', 'round');
-      if (def.circle) {
-        const c = document.createElementNS(NS, 'circle');
-        c.setAttribute('cx', String(def.circle[0]));
-        c.setAttribute('cy', String(def.circle[1]));
-        c.setAttribute('r', String(def.circle[2]));
-        c.style.pointerEvents = 'none';
-        svg.appendChild(c);
-      }
-      const p = document.createElementNS(NS, 'path');
-      p.setAttribute('d', def.d || '');
-      p.style.pointerEvents = 'none';
-      svg.appendChild(p);
-    } else {
-      svg.setAttribute('fill', 'currentColor');
-      const p = document.createElementNS(NS, 'path');
-      p.setAttribute('d', typeof def === 'string' ? def : '');
-      p.style.pointerEvents = 'none';
-      svg.appendChild(p);
-    }
     return svg;
   }
 
@@ -2366,12 +2503,7 @@ class MobileVideoController {
     u.toast = el('div', 'mvc-toast');
     u.toast.setAttribute('role', 'status');
     u.toast.setAttribute('aria-live', 'polite');
-    u.speedToast = el('div', 'mvc-speed-toast');
-    u.speedToastVal = el('span', 'mvc-speed-val');
-    this._speedToastTxt = document.createTextNode('');
-    u.speedToastVal.appendChild(this._speedToastTxt);
-    u.speedToast.appendChild(u.speedToastVal);
-    this.getOverlayRoot().append(u.backdrop, u.toast, u.speedToast);
+    this.getOverlayRoot().append(u.backdrop, u.toast);
     u.panel.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
     u.backdrop.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); });
     const mkBtn = (content, title, cls) => {
@@ -2386,7 +2518,7 @@ class MobileVideoController {
     };
     u.rewindBtn = mkBtn(this.getIcon('rewind', 17), `Rewind ${this.settings.skipSeconds}s (Z / ←)`, 'mvc-btn-rewind');
     u.playPauseBtn = mkBtn(this.getIcon('play', 17), 'Tap: Play/Pause (Space) | Hold: Reset Pos', 'mvc-btn-playpause');
-    u.speedBtn = mkBtn('', 'Tap: Speed Menu | Slide/Wheel: Adjust | Hold: 1.0× ↔ Fast (R / G)', 'mvc-btn-speed');
+    u.speedBtn = mkBtn('', 'Tap: Speed Menu | Wheel: ±0.05× | Hold: 1.0× ↔ Fast (R / G)', 'mvc-btn-speed');
     this._speedBtnTxt = document.createTextNode('1.00×');
     u.speedBtn.appendChild(this._speedBtnTxt);
     u.forwardBtn = mkBtn(this.getIcon('forward', 17), `Forward ${this.settings.skipSeconds}s (X / →)`, 'mvc-btn-forward');
@@ -2412,6 +2544,17 @@ class MobileVideoController {
     }
   }
 
+  _getTrackedMedia(includeDom = false) {
+    const all = typeof Set.prototype.union === 'function'
+      ? this.visibleVideos.union(this._trackedAudios)
+      : new Set([...this.visibleVideos, ...this._trackedAudios]);
+    if (this.activeVideo) all.add(this.activeVideo);
+    if (includeDom) {
+      try { document.querySelectorAll('video, audio').forEach(m => all.add(m)); } catch {}
+    }
+    return all;
+  }
+
   resetAll() {
     const v = this.activeVideo;
     this._speedBeforeReset = null;
@@ -2433,17 +2576,19 @@ class MobileVideoController {
     this.voiceClarity = false;
     this.audioProfile = 'off';
     this.monoAudio = false;
-    if (v) {
-      const nd = this.audioNodes.get(v);
+    for (const m of this._getTrackedMedia(true)) {
+      const nd = this.audioNodes.get(m);
       if (nd?.gainNode) this._setGainValue(nd, 1);
       if (nd?.hp && nd?.vocal && this.sharedAudioCtx) {
         const now = this.sharedAudioCtx.currentTime;
-        nd.hp.frequency.setTargetAtTime(10, now, 0.02);
-        if (nd.bass) nd.bass.gain.setTargetAtTime(0, now, 0.02);
-        nd.vocal.gain.setTargetAtTime(0, now, 0.02);
+        this._rampParam(nd.hp.frequency, 10, now, 0.02);
+        if (nd.bass) this._rampParam(nd.bass.gain, 0, now, 0.02);
+        this._rampParam(nd.vocal.gain, 0, now, 0.02);
       }
-      this._syncAudioRouting(v);
-      this._removeVolumeGuard(v);
+      if (nd) this._syncAudioRouting(m);
+      this._removeVolumeGuard(m);
+    }
+    if (v) {
       this.markInternalChange();
       v.muted = false;
       this._setNativeVolume(v, 1);
@@ -2480,17 +2625,65 @@ class MobileVideoController {
 
   _stopABRaf() {
     if (this.timers.abRaf) { cancelAnimationFrame(this.timers.abRaf); this.timers.abRaf = null; }
+    this.clr('abAudio');
+    this._abAudioAc?.abort(); this._abAudioAc = null;
+    if (this._abVfcId != null && this._abVfcVideo?.cancelVideoFrameCallback) {
+      try { this._abVfcVideo.cancelVideoFrameCallback(this._abVfcId); } catch {}
+    }
+    this._abVfcId = null;
+    this._abVfcVideo = null;
   }
 
   _syncABRaf() {
     this._stopABRaf();
-    if (!this.abLoop.active || !this.activeVideo || document.hidden) return;
-    const tick = () => {
-      const v = this.activeVideo;
-      if (!this.abLoop.active || !v?.isConnected || document.hidden) { this.timers.abRaf = null; return; }
+    const v = this.activeVideo;
+    if (!this.abLoop.active || !v || document.hidden) return;
+    const checkLoop = curT => {
       if (!v.paused && !v.seeking && this.abLoop.a != null && this.abLoop.b != null) {
-        if (v.currentTime >= this.abLoop.b || v.currentTime < this.abLoop.a - 0.15) this.seekToTime(v, this.abLoop.a);
+        if (curT >= this.abLoop.b || curT < this.abLoop.a - 0.15) this.seekToTime(v, this.abLoop.a);
       }
+    };
+    if (v.tagName === 'VIDEO' && typeof v.requestVideoFrameCallback === 'function') {
+      const onFrame = (_now, meta) => {
+        this._abVfcId = null;
+        if (!this.abLoop.active || v !== this.activeVideo || !v.isConnected || document.hidden) { this._abVfcVideo = null; return; }
+        checkLoop(Number.isFinite(meta?.mediaTime) ? meta.mediaTime : v.currentTime);
+        this._abVfcVideo = v;
+        this._abVfcId = v.requestVideoFrameCallback(onFrame);
+      };
+      this._abVfcVideo = v;
+      this._abVfcId = v.requestVideoFrameCallback(onFrame);
+      return;
+    }
+    if (v.tagName === 'AUDIO') {
+      const ac = new AbortController();
+      this._abAudioAc = ac;
+      const scheduleAudio = () => {
+        this.clr('abAudio');
+        if (!this.abLoop.active || v !== this.activeVideo || !v.isConnected || document.hidden || v.paused || v.seeking) return;
+        checkLoop(v.currentTime);
+        if (this.abLoop.b == null) return;
+        const rate = v.playbackRate || 1;
+        const rem = (this.abLoop.b - v.currentTime) / rate;
+        if (rem > 0 && rem <= 0.65) {
+          this.timers.abAudio = setTimeout(() => {
+            this.timers.abAudio = null;
+            if (this.abLoop.active && v === this.activeVideo && v.isConnected && !document.hidden) checkLoop(v.currentTime);
+          }, Math.max(10, Math.round(rem * 1000)));
+        }
+      };
+      const sig = { passive: true, signal: ac.signal };
+      v.addEventListener('timeupdate', scheduleAudio, sig);
+      v.addEventListener('play', scheduleAudio, sig);
+      v.addEventListener('ratechange', scheduleAudio, sig);
+      v.addEventListener('seeked', scheduleAudio, sig);
+      v.addEventListener('pause', () => this.clr('abAudio'), sig);
+      scheduleAudio();
+      return;
+    }
+    const tick = () => {
+      if (!this.abLoop.active || v !== this.activeVideo || !v.isConnected || document.hidden) { this.timers.abRaf = null; return; }
+      checkLoop(v.currentTime);
       this.timers.abRaf = requestAnimationFrame(tick);
     };
     this.timers.abRaf = requestAnimationFrame(tick);
@@ -2552,13 +2745,8 @@ class MobileVideoController {
     if (!nd?.gainNode) return;
     const g = nd.gainNode.gain, ctx = this.sharedAudioCtx;
     if (ctx) {
-      const now = ctx.currentTime;
-      try {
-        g.cancelScheduledValues(now);
-        if (smooth && ctx.state === 'running') g.setTargetAtTime(val, now, 0.015);
-        else g.setValueAtTime(val, now);
-        return;
-      } catch {}
+      this._rampParam(g, val, ctx.currentTime, smooth ? 0.015 : 0);
+      return;
     }
     g.value = val;
   }
@@ -2605,18 +2793,15 @@ class MobileVideoController {
     clearInterval(this.timers.sleepFade); this.timers.sleepFade = null;
     const curV = this.activeVideo, wasFading = this._sleepFading;
     this._sleepFading = false; this.sleepEndAt = 0; this.sleepMins = 0; this.sleepEndOfVideo = false; this._sleepEndMaxT = 0;
-    const allMedia = new Set();
-    if (curV) allMedia.add(curV);
-    this.visibleVideos.forEach(v => allMedia.add(v));
-    this._trackedAudios.forEach(a => allMedia.add(a));
+    const allMedia = this._getTrackedMedia(true);
     if (this._sleepRestores?.length) this._sleepRestores.forEach(x => { if (x?.v) allMedia.add(x.v); });
-    try { document.querySelectorAll('video, audio').forEach(m => allMedia.add(m)); } catch {}
     let pausedAny = false;
     for (const m of allMedia) {
       if (m && !m.paused && !m.ended) {
         try { m.pause(); pausedAny = true; } catch {}
       }
     }
+    this._scheduleAudioSuspend();
     if (curV) this.updatePlayPauseIcon();
     if (wasFading) this._restoreSleepVol();
     else this._sleepRestores = [];
@@ -2628,7 +2813,7 @@ class MobileVideoController {
   _tickSleepFade() {
     if (!this._sleepFading) return;
     if (this._siteDisabled) return this._cancelSleepTimer(true);
-    const av = this.activeVideo, lastEntry = this._sleepRestores?.[this._sleepRestores.length - 1];
+    const av = this.activeVideo, lastEntry = this._sleepRestores?.at(-1);
     const rv = lastEntry?.v;
     const curV = (av && !av.paused && !av.ended) ? av : (rv?.isConnected && !rv.paused && !rv.ended ? rv : av);
     const rem = this.sleepEndAt - Date.now();
@@ -2637,7 +2822,7 @@ class MobileVideoController {
       const ndNew = this.audioNodes.get(curV);
       this._sleepRestores.push({ v: curV, vol: curV.volume, gain: ndNew?.gainNode ? ndNew.gainNode.gain.value : 1 });
     }
-    const k = Math.pow(this.clamp(rem / this._sleepFadeSpan, 0, 1), 1.5);
+    const k = this.clamp(rem / this._sleepFadeSpan, 0, 1) ** 1.5;
     for (let i = 0; i < this._sleepRestores.length; i++) {
       const entry = this._sleepRestores[i];
       if (!entry.v?.isConnected || entry.v.muted) continue;
@@ -2703,15 +2888,28 @@ class MobileVideoController {
     this.ui.skipMenu.querySelectorAll('.mvc-skip-btn').forEach(b => { b.textContent = `${pfx}${b.dataset.duration}s`; });
   }
 
+  syncSpeedMenuCompact() {
+    const m = this.ui.speedMenu, btn = this.ui.speedCompactBtn;
+    if (!m) return;
+    const compact = Boolean(this.settings.speedMenuCompact);
+    m.classList.toggle('mvc-speed-compact', compact);
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(!compact));
+      const lbl = compact ? 'Show speed presets' : 'Minimize to fine controls';
+      btn.title = lbl;
+      btn.setAttribute('aria-label', lbl);
+    }
+  }
+
   ensureSpeedMenu() {
-    if (this.ui.speedMenu) { this.syncOverlayRoot(); return; }
+    if (this.ui.speedMenu) { this.syncOverlayRoot(); this.syncSpeedMenuCompact(); return; }
     const el = (t, c, p) => this.createEl(t, c, p);
     this.ui.speedMenu = el('div', 'mvc-menu mvc-speed-list');
     this.shieldMenuEvents(this.ui.speedMenu);
     const pickRate = (sp, close = true) => {
       if (!this.activeVideo) return this.hideAllMenus();
-      this.setVideoRate(this.activeVideo, sp, true);
       if (close && this.activeVideo.paused) this.activeVideo.play().catch(() => {});
+      this.setVideoRate(this.activeVideo, sp, true);
       this.updateSpeedDisplay(); this.highlightActiveSpeedInMenu();
       if (close) this.hideAllMenus();
     };
@@ -2720,25 +2918,38 @@ class MobileVideoController {
       const next = this._stepSpeed(this.activeVideo.playbackRate, delta);
       this.setVideoRate(this.activeVideo, next, true);
       this.updateSpeedDisplay(); this.highlightActiveSpeedInMenu();
-      this.vibrate(8); this.showToast(`Speed: ${next.toFixed(2)}x`);
+      this.vibrate(8); this.showToast(`Speed: ${next.toFixed(2)}×`);
     };
     const fineRow = el('div', 'mvc-speed-fine-row');
-    const mkFine = (txt, fn, spAttr = null) => {
-      const b = el('button', 'mvc-fine-btn', { textContent: txt });
-      if (spAttr !== null) b.dataset.sp = String(spAttr);
+    const mkFine = (txt, fn, ariaLabel, tierCls) => {
+      const b = el('button', `mvc-fine-btn ${tierCls}`, { textContent: txt, ariaLabel });
       b.onclick = e => { e.stopPropagation(); e.preventDefault(); fn(); };
       return b;
     };
+    const compactBtn = el('button', 'mvc-speed-toggle', { type: 'button' });
+    compactBtn.appendChild(this.getIcon('chevron', 14));
+    this.ui.speedCompactBtn = compactBtn;
+    this.syncSpeedMenuCompact();
+    compactBtn.onclick = e => {
+      e.stopPropagation(); e.preventDefault();
+      const next = !this.ui.speedMenu.classList.contains('mvc-speed-compact');
+      this.saveSetting('speedMenuCompact', next, true);
+      this.syncSpeedMenuCompact();
+      this.vibrate(6);
+      this.placeMenu(this.ui.speedMenu, this.ui.speedBtn, next ? this.ui.speedMenu._mvcOpenAbove : null);
+    };
     fineRow.append(
-      mkFine('−0.05', () => adjustFine(-0.05)),
-      mkFine('1.00×', () => { this.vibrate(8); pickRate(1.0, true); }, 1),
-      mkFine('+0.05', () => adjustFine(0.05))
+      mkFine('−0.25', () => adjustFine(-0.25), 'Decrease speed by 0.25×', 'mvc-fine-lg'),
+      mkFine('−0.05', () => adjustFine(-0.05), 'Decrease speed by 0.05×', 'mvc-fine-sm'),
+      mkFine('+0.05', () => adjustFine(0.05), 'Increase speed by 0.05×', 'mvc-fine-sm'),
+      mkFine('+0.25', () => adjustFine(0.25), 'Increase speed by 0.25×', 'mvc-fine-lg'),
+      compactBtn
     );
     const rowsWrap = el('div', 'mvc-speed-rows');
     C.SPEED_ROWS.forEach(rowVals => {
       const rEl = el('div', 'mvc-speed-row');
       rowVals.forEach(sp => {
-        const opt = el('button', 'mvc-speed-item', { textContent: `${sp.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}×` });
+        const opt = el('button', 'mvc-speed-item', { textContent: `${SPEED_FMT.format(sp)}×` });
         opt.dataset.sp = String(sp);
         opt.onclick = e => { e.stopPropagation(); e.preventDefault(); this.vibrate(6); pickRate(sp, true); };
         rEl.appendChild(opt);
@@ -2747,13 +2958,13 @@ class MobileVideoController {
     });
     const customRow = el('div', 'mvc-custom-speed-row');
     const customInp = el('input', 'mvc-settings-input mvc-custom-inp', {
-      type: 'number', step: 0.05, min: 0.1, max: 16, placeholder: 'Custom 0.1–16×'
+      type: 'number', step: 0.05, min: 0.1, max: 16, inputMode: 'decimal', placeholder: 'Custom (1.00×)', ariaLabel: 'Custom playback speed'
     });
     const applyBtn = el('button', 'mvc-custom-speed-btn', { textContent: 'Set' });
     const commitCustom = () => {
       if (!this.activeVideo) return this.hideAllMenus();
-      const r = parseFloat(customInp.value);
-      if (!isNaN(r) && r >= 0.1 && r <= 16) {
+      const r = customInp.valueAsNumber;
+      if (Number.isFinite(r) && r >= 0.1 && r <= 16) {
         customInp.value = ''; pickRate(r, true); this.showToast(`Speed: ${r.toFixed(2)}×`);
       } else this.showToast('Invalid speed (0.1 - 16)');
     };
@@ -2790,8 +3001,7 @@ class MobileVideoController {
     const rawRem = Math.max(0, v.duration - v.currentTime);
     const realRem = rawRem / rate;
     const end = new Date(Date.now() + realRem * 1000);
-    const h12 = end.getHours() % 12 || 12;
-    const eta = `${h12}:${String(end.getMinutes()).padStart(2, '0')} ${end.getHours() >= 12 ? 'PM' : 'AM'}`;
+    const eta = ETA_FMT ? ETA_FMT.format(end) : `${end.getHours() % 12 || 12}:${String(end.getMinutes()).padStart(2, '0')} ${end.getHours() >= 12 ? 'PM' : 'AM'}`;
     const saved = rawRem - realRem;
     const saveTxt = saved >= 5 ? ` · saving ${this.formatTime(saved)}` : (saved <= -5 ? ` · +${this.formatTime(-saved)} slower` : '');
     return {
@@ -2819,18 +3029,20 @@ class MobileVideoController {
   ensureSettingsMenu() {
     if (this.ui.settingsMenu) { this.syncOverlayRoot(); this.syncSettingsUI(); return; }
     const el = (t, c, p) => this.createEl(t, c, p);
-    this.ui.settingsMenu = el('div', 'mvc-menu mvc-bento-menu', { style: { width: '314px', maxWidth: '94vw' } });
+    this.ui.settingsMenu = el('div', 'mvc-menu mvc-bento-menu');
     this.shieldMenuEvents(this.ui.settingsMenu);
     const mkSlider = (label, props, fmt) => {
+      const { oninput, onchange, ...inputProps } = props;
       const row = el('div', 'mvc-settings-row');
-      const lbl = label ? el('label', 'mvc-settings-label', { textContent: label }) : null;
-      const slider = el('input', 'mvc-settings-slider', Object.assign({ type: 'range' }, props));
-      const valEl = el('span', 'mvc-settings-value', { textContent: fmt(props.value) });
+      const sid = label ? `mvc-sl-${++this._uidSeq}` : '';
+      const lbl = label ? el('label', 'mvc-settings-label', { textContent: label, htmlFor: sid }) : null;
+      const slider = el('input', 'mvc-settings-slider', Object.assign({ type: 'range' }, sid ? { id: sid } : {}, inputProps));
+      const valEl = el('span', 'mvc-settings-value', { textContent: fmt(inputProps.value) });
       this.setSliderFill(slider);
       this.stopEv(slider, ['pointerdown', 'touchstart', 'touchmove']);
-      slider.addEventListener('pointerdown', e => { try { slider.setPointerCapture(e.pointerId); } catch {} });
-      slider.oninput = e => { this.setSliderFill(slider); valEl.textContent = fmt(e.target.value); props.oninput?.(e.target.value); };
-      slider.onchange = e => { this.setSliderFill(slider); props.onchange?.(e.target.value); };
+      slider.addEventListener('pointerdown', e => { try { slider.setPointerCapture(e.pointerId); } catch {} }, PAS);
+      slider.oninput = e => { this.setSliderFill(slider); valEl.textContent = fmt(e.target.value); oninput?.(e.target.value); };
+      slider.onchange = e => { this.setSliderFill(slider); onchange?.(e.target.value); };
       if (lbl) row.append(lbl, slider, valEl);
       else row.append(slider, valEl);
       return { row, slider, valueEl: valEl };
@@ -2850,18 +3062,22 @@ class MobileVideoController {
       return { row, sw };
     };
     const mkStepper = (label, getVal, min, max, step, onCommit) => {
-      const inp = el('input', 'mvc-step-inp', { type: 'number', min, max, step, value: getVal() });
-      const curNum = () => { const v = parseFloat(inp.value); return Number.isFinite(v) ? v : getVal(); };
+      const sid = `mvc-st-${++this._uidSeq}`;
+      const inp = el('input', 'mvc-step-inp', {
+        id: sid, type: 'number', min, max, step, value: getVal(),
+        inputMode: step < 1 ? 'decimal' : 'numeric'
+      });
+      const curNum = () => { const v = inp.valueAsNumber; return Number.isFinite(v) ? v : getVal(); };
       const commit = raw => {
-        const n = parseFloat(raw);
+        const n = typeof raw === 'number' ? raw : parseFloat(raw);
         if (Number.isFinite(n)) {
           const cl = this.clamp(n, min, max);
           const c = step < 1 ? Math.round(cl * 100) / 100 : Math.round(cl);
           inp.value = c; onCommit(c);
         } else inp.value = getVal();
       };
-      const dec = el('button', 'mvc-step-btn', { textContent: '−' });
-      const inc = el('button', 'mvc-step-btn', { textContent: '+' });
+      const dec = el('button', 'mvc-step-btn', { textContent: '−', ariaLabel: `Decrease ${label}` });
+      const inc = el('button', 'mvc-step-btn', { textContent: '+', ariaLabel: `Increase ${label}` });
       dec.onclick = () => commit(curNum() - step);
       inc.onclick = () => commit(curNum() + step);
       inp.onchange = () => commit(inp.value);
@@ -2873,7 +3089,7 @@ class MobileVideoController {
       const box = el('div', 'mvc-stepper');
       box.append(dec, inp, inc);
       const row = el('div', 'mvc-settings-row');
-      row.append(el('span', 'mvc-settings-label', { textContent: label }), box);
+      row.append(el('label', 'mvc-settings-label', { textContent: label, htmlFor: sid }), box);
       return { row, inp };
     };
     const headRow = el('div', 'mvc-head-row');
@@ -2930,6 +3146,7 @@ class MobileVideoController {
       tabBar.appendChild(b);
     });
     const audioPane = el('div', `mvc-tab-pane ${this.activeTab === 'audio' ? 'mvc-pane-active' : ''}`);
+    audioPane.setAttribute('role', 'tabpanel');
     const abCard = el('div', 'mvc-bento-card');
     const abLbl = el('div', 'mvc-card-lbl', { textContent: 'A–B LOOP & TIME MARKER' });
     const abRow = el('div', 'mvc-settings-row');
@@ -2993,7 +3210,7 @@ class MobileVideoController {
     const volCard = el('div', 'mvc-bento-card');
     const initVol = this.activeVideo?.muted ? 0 : this._getDisplayVolume();
     const volCtrl = mkSlider('', {
-      min: 0, max: this.boosterEnabled ? 300 : 100, step: 1, value: initVol,
+      min: 0, max: this.boosterEnabled ? 300 : 100, step: 1, value: initVol, ariaLabel: 'Volume',
       oninput: v => this.updateVolume(v, true),
       onchange: v => {
         const p = parseFloat(v);
@@ -3002,16 +3219,23 @@ class MobileVideoController {
         this._enforceAllVideos();
       }
     }, v => `${Math.round(v)}%`);
+    let volAc = null;
     volCtrl.slider.addEventListener('pointerdown', () => {
+      volAc?.abort();
+      volAc = new AbortController();
       this._isDraggingOwnVol = true;
       if (this.settings.volume > 0) this.lastVolume = this.settings.volume;
-      const endVolDrag = () => {
+      const endVolDrag = ev => {
+        if (ev?.type === 'lostpointercapture' && ev.target !== volCtrl.slider) return;
         this._isDraggingOwnVol = false;
-        window.removeEventListener('pointerup', endVolDrag, true);
-        window.removeEventListener('pointercancel', endVolDrag, true);
+        volAc?.abort();
+        volAc = null;
       };
-      window.addEventListener('pointerup', endVolDrag, true);
-      window.addEventListener('pointercancel', endVolDrag, true);
+      const opt = { capture: true, signal: volAc.signal };
+      window.addEventListener('pointerup', endVolDrag, opt);
+      window.addEventListener('pointercancel', endVolDrag, opt);
+      window.addEventListener('blur', endVolDrag, { signal: volAc.signal });
+      volCtrl.slider.addEventListener('lostpointercapture', endVolDrag, { signal: volAc.signal });
     }, PAS);
     this.ui.volSlider = volCtrl.slider; this.ui.volValueEl = volCtrl.valueEl;
     this.ui.muteBtn = el('button', 'mvc-settings-btn mvc-mute-btn');
@@ -3086,6 +3310,7 @@ class MobileVideoController {
     volCard.append(fxRow, profRow, volCtrl.row);
     audioPane.append(abCard, volCard);
     const visualPane = el('div', `mvc-tab-pane ${this.activeTab === 'visual' ? 'mvc-pane-active' : ''}`);
+    visualPane.setAttribute('role', 'tabpanel');
     const tCard = el('div', 'mvc-bento-card');
     const segGroup = el('div', 'mvc-segmented-group');
     const segBtns = {};
@@ -3141,7 +3366,7 @@ class MobileVideoController {
     const fCard = el('div', 'mvc-bento-card');
     const gradeRow = el('div', 'mvc-grade-row');
     const gradeBtns = {};
-    const fSelect = el('select', 'mvc-settings-select');
+    const fSelect = el('select', 'mvc-settings-select', { ariaLabel: 'Video color filter' });
     Object.keys(C.FILTERS).forEach(f => fSelect.add(new Option(f[0].toUpperCase() + f.slice(1), f)));
     const syncGrades = () => {
       const cur = this.settings.filters, ck = Object.keys(cur);
@@ -3151,7 +3376,7 @@ class MobileVideoController {
       });
     };
     const fCtrl = mkSlider('', {
-      value: 1,
+      value: 1, ariaLabel: 'Filter intensity',
       oninput: v => {
         const k = fSelect.value, def = C.FILTERS[k][2], n = parseFloat(v);
         const thr = k === 'hue-rotate' ? 0.5 : 0.008;
@@ -3165,7 +3390,8 @@ class MobileVideoController {
       const f = fSelect.value, [lo, hi, def, fmt] = C.FILTERS[f], cur = this.settings.filters[f] ?? def;
       fCtrl.slider.min = lo; fCtrl.slider.max = hi; fCtrl.slider.step = f === 'hue-rotate' ? 1 : 0.01;
       fCtrl.slider.value = cur; this.setSliderFill(fCtrl.slider);
-      fCtrl.valueEl.textContent = fmt(isNaN(parseFloat(cur)) ? def : cur);
+      const parsedCur = parseFloat(cur);
+      fCtrl.valueEl.textContent = fmt(Number.isFinite(parsedCur) ? parsedCur : def);
       syncGrades();
     };
     C.GRADES.forEach(([id, name, vals]) => {
@@ -3182,6 +3408,7 @@ class MobileVideoController {
     fCard.append(gradeRow, fRow1, fCtrl.row);
     visualPane.append(tCard, fCard);
     const enginePane = el('div', `mvc-tab-pane ${this.activeTab === 'engine' ? 'mvc-pane-active' : ''}`);
+    enginePane.setAttribute('role', 'tabpanel');
     const eCard1 = el('div', 'mvc-bento-card');
     const spdStep = mkStepper('Default Speed', () => this.settings.defaultSpeed, 0.1, 16, 0.25, v => {
       this._hasSessionSpeed = false;
@@ -3218,7 +3445,7 @@ class MobileVideoController {
     const sleepBtns = {};
     const sleepCustomRow = el('div', 'mvc-sleep-custom-row');
     const sleepCustomInp = el('input', 'mvc-settings-input mvc-custom-inp', {
-      type: 'number', min: 1, max: 600, step: 5, placeholder: 'Custom min (1–600)'
+      type: 'number', min: 1, max: 600, step: 5, inputMode: 'numeric', placeholder: 'Custom min (1–600)', ariaLabel: 'Custom sleep timer minutes'
     });
     const sleepCustomSet = el('button', 'mvc-settings-btn mvc-btn-cyan', { textContent: 'Set' });
     const toggleSleepCustom = show => {
@@ -3375,12 +3602,63 @@ class MobileVideoController {
   }
 
   togglePiP() {
-    if (this.activeVideo?.tagName === 'AUDIO') return this.showToast('🚫 PiP is for video only');
-    if (this.activeVideo && document.pictureInPictureEnabled) {
-      if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
-      else this.activeVideo.requestPictureInPicture().catch(() => this.showToast('🚫 PiP blocked by site'));
+    const v = this.activeVideo;
+    if (!v) return;
+    if (v.tagName === 'AUDIO') return this.showToast('🚫 PiP is for video only');
+    if (document.pictureInPictureEnabled && typeof v.requestPictureInPicture === 'function') {
+      const pipEl = v.getRootNode?.()?.pictureInPictureElement || document.pictureInPictureElement;
+      if (pipEl) document.exitPictureInPicture().catch(() => {});
+      else if (v.disablePictureInPicture) return this.showToast('🚫 PiP disabled by site');
+      else v.requestPictureInPicture().catch(() => this.showToast('🚫 PiP blocked by site'));
       this.hideAllMenus();
+    } else if (typeof v.webkitSetPresentationMode === 'function' && (!v.webkitSupportsPresentationMode || v.webkitSupportsPresentationMode('picture-in-picture'))) {
+      try {
+        v.webkitSetPresentationMode(v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+        this.hideAllMenus();
+      } catch { this.showToast('🚫 PiP blocked by site'); }
     } else this.showToast('🚫 PiP not supported in this browser');
+  }
+
+  _probeVideoFps(v) {
+    if (!v || v.tagName !== 'VIDEO' || typeof v.requestVideoFrameCallback !== 'function') return;
+    const src = v.currentSrc || v.src || '';
+    const existing = this._videoFps.get(v);
+    if (existing && existing.src === src && (existing.step > 0 || existing.probing)) return;
+    if (v.playbackRate > 1.05) return;
+    if (existing?.vfcId != null && typeof v.cancelVideoFrameCallback === 'function') {
+      try { v.cancelVideoFrameCallback(existing.vfcId); } catch {}
+    }
+    const rec = { src, step: 0, probing: true, vfcId: null };
+    this._videoFps.set(v, rec);
+    let firstT = null, firstF = 0, tries = 0;
+    const onFrame = (_now, meta) => {
+      rec.vfcId = null;
+      if (!v.isConnected || this._videoFps.get(v) !== rec || (v.currentSrc || v.src || '') !== src) { rec.probing = false; return; }
+      const mt = meta?.mediaTime, pf = meta?.presentedFrames;
+      if (Number.isFinite(mt) && Number.isFinite(pf) && !v.paused && !v.seeking && v.playbackRate <= 1.05) {
+        if (firstT === null) { firstT = mt; firstF = pf; }
+        else {
+          const dt = mt - firstT, df = pf - firstF;
+          if (df >= 3 && dt > 0.02 && dt < 1.5) {
+            const rawFps = df / dt;
+            if (rawFps >= 10 && rawFps <= 144) {
+              const std = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60, 120];
+              let fps = rawFps;
+              for (let i = 0; i < std.length; i++) {
+                if (Math.abs(rawFps - std[i]) / std[i] < 0.04) { fps = std[i]; break; }
+              }
+              rec.step = 1 / fps;
+              rec.probing = false;
+              return;
+            }
+          }
+          if (dt < 0 || dt > 1.5) { firstT = mt; firstF = pf; }
+        }
+      } else { firstT = null; }
+      if (++tries < 12) rec.vfcId = v.requestVideoFrameCallback(onFrame);
+      else rec.probing = false;
+    };
+    try { rec.vfcId = v.requestVideoFrameCallback(onFrame); } catch { rec.probing = false; }
   }
 
   stepFrame(dir = 1) {
@@ -3388,7 +3666,10 @@ class MobileVideoController {
     if (!v) return;
     if (v.tagName === 'AUDIO') return this.showToast('🚫 Frame step is for video only');
     if (!v.paused) { v.pause(); this.updatePlayPauseIcon(); }
-    const step = (dir >= 0 ? 1 : -1) * (1 / 30);
+    const rec = this._videoFps.get(v);
+    const curSrc = v.currentSrc || v.src || '';
+    const frameDur = (rec && rec.src === curSrc && rec.step > 0) ? rec.step : (1 / 30);
+    const step = (dir >= 0 ? 1 : -1) * frameDur;
     const next = this.clampTime((v.currentTime || 0) + step);
     this.seekToTime(v, next);
     const ms = String(Math.floor((next % 1) * 100)).padStart(2, '0');
@@ -3426,22 +3707,43 @@ class MobileVideoController {
   }
 
   _classifyCanvas(ctx, w, h) {
-    const pts = [0.2, 0.5, 0.8];
     let opaque = 0, sent = 0, px = '0,0,0,0';
-    for (let yi = 0; yi < pts.length; yi++) {
-      const y = Math.min(h - 1, Math.floor(h * pts[yi]));
-      for (let xi = 0; xi < pts.length; xi++) {
-        const x = Math.min(w - 1, Math.floor(w * pts[xi]));
-        const d = ctx.getImageData(x, y, 1, 1).data;
-        if (yi === 1 && xi === 1) px = `${d[0]},${d[1]},${d[2]},${d[3]}`;
-        if (d[3] > 0) {
-          opaque++;
-          if (this._isGeckoSentinelPx(d[0], d[1], d[2], d[3])) sent++;
+    const pc = document.createElement('canvas');
+    pc.width = 8; pc.height = 8;
+    const pctx = pc.getContext('2d', { willReadFrequently: true });
+    if (pctx && ctx.canvas) {
+      pctx.imageSmoothingEnabled = false;
+      pctx.drawImage(ctx.canvas, 0, 0, 8, 8);
+      const data = pctx.getImageData(0, 0, 8, 8).data;
+      const coords = [1, 4, 6];
+      for (let yi = 0; yi < 3; yi++) {
+        for (let xi = 0; xi < 3; xi++) {
+          const i = (coords[yi] * 8 + coords[xi]) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+          if (yi === 1 && xi === 1) px = `${r},${g},${b},${a}`;
+          if (a > 0) {
+            opaque++;
+            if (this._isGeckoSentinelPx(r, g, b, a)) sent++;
+          }
+        }
+      }
+    } else {
+      const pts = [0.2, 0.5, 0.8];
+      for (let yi = 0; yi < pts.length; yi++) {
+        const y = Math.min(h - 1, Math.floor(h * pts[yi]));
+        for (let xi = 0; xi < pts.length; xi++) {
+          const x = Math.min(w - 1, Math.floor(w * pts[xi]));
+          const d = ctx.getImageData(x, y, 1, 1).data;
+          if (yi === 1 && xi === 1) px = `${d[0]},${d[1]},${d[2]},${d[3]}`;
+          if (d[3] > 0) {
+            opaque++;
+            if (this._isGeckoSentinelPx(d[0], d[1], d[2], d[3])) sent++;
+          }
         }
       }
     }
     if (!opaque) return { state: 'blank', px };
-    if (sent === pts.length * pts.length) return { state: 'sentinel', px };
+    if (sent === 9) return { state: 'sentinel', px };
     return { state: 'ok', px };
   }
 
@@ -3590,7 +3892,7 @@ class MobileVideoController {
   _captureVideoViaWebGL(v, vw, vh) {
     const glC = document.createElement('canvas');
     glC.width = 1; glC.height = 1;
-    const glOpts = { preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false };
+    const glOpts = { preserveDrawingBuffer: false, antialias: false, depth: false, stencil: false };
     const gl = glC.getContext('webgl2', glOpts) || glC.getContext('webgl', glOpts);
     if (!gl) return { canvas: null, method: 'no-webgl', glErr: -1, state: 'blank', px: '' };
     const srcC = document.createElement('canvas');
@@ -3645,7 +3947,6 @@ class MobileVideoController {
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.viewport(0, 0, vw, vh);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        gl.finish();
         gl.readPixels(0, 0, vw, vh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
         gl.deleteBuffer(vbo); gl.deleteProgram(prog); gl.deleteShader(vs); gl.deleteShader(fs);
         const cls2 = this._classifyPixels(buf, vw, vh);
@@ -3785,11 +4086,17 @@ class MobileVideoController {
           tv.muted = true;
           tv.playsInline = true;
           tv.preload = 'auto';
-          let settled = false, nudging = false, timer = null, nudgeTimer = null;
+          const tvAc = new AbortController();
+          let readyAc = null, settled = false, nudging = false, timer = null, nudgeTimer = null, nudgeVfcId = null;
           const cleanupTv = () => {
             clearTimeout(timer);
             clearTimeout(nudgeTimer);
-            tv.onloadedmetadata = tv.onloadeddata = tv.oncanplay = tv.onseeked = tv.onerror = null;
+            if (nudgeVfcId != null && typeof tv.cancelVideoFrameCallback === 'function') {
+              try { tv.cancelVideoFrameCallback(nudgeVfcId); } catch {}
+              nudgeVfcId = null;
+            }
+            readyAc?.abort(); readyAc = null;
+            tvAc.abort();
             try { tv.pause(); tv.removeAttribute('src'); tv.load(); } catch {}
           };
           const failOne = reason => {
@@ -3802,10 +4109,14 @@ class MobileVideoController {
           const attemptCapture = (nudged = false) => {
             if (settled || (nudging && !nudged)) return;
             if (tv.readyState < 2 || (tv.videoWidth || 0) < 2 || (tv.videoHeight || 0) < 2) {
-              tv.onloadeddata = tv.oncanplay = () => attemptCapture(nudged);
+              readyAc?.abort();
+              readyAc = new AbortController();
+              const onReady = () => { readyAc?.abort(); readyAc = null; attemptCapture(nudged); };
+              tv.addEventListener('loadeddata', onReady, { once: true, signal: readyAc.signal });
+              tv.addEventListener('canplay', onReady, { once: true, signal: readyAc.signal });
               return;
             }
-            tv.onloadeddata = tv.oncanplay = null;
+            readyAc?.abort(); readyAc = null;
             try {
               const r = captureSync(tv, `${cand.tag}-`);
               if (r.ok) {
@@ -3817,15 +4128,25 @@ class MobileVideoController {
               }
               if (r.state === 'blank' && !nudged) {
                 nudging = true;
+                let nudgeDone = false;
+                const finishNudge = () => {
+                  if (nudgeDone || settled) return;
+                  nudgeDone = true;
+                  clearTimeout(nudgeTimer); nudgeTimer = null;
+                  if (nudgeVfcId != null && typeof tv.cancelVideoFrameCallback === 'function') {
+                    try { tv.cancelVideoFrameCallback(nudgeVfcId); } catch {}
+                    nudgeVfcId = null;
+                  }
+                  try { tv.pause(); } catch {}
+                  attemptCapture(true);
+                };
                 // Brief muted decode nudge on detached video so Android MediaCodec outputs the seeked frame
                 try {
+                  if (typeof tv.requestVideoFrameCallback === 'function') nudgeVfcId = tv.requestVideoFrameCallback(finishNudge);
                   const p = tv.play();
                   if (p?.catch) p.catch(() => {});
                 } catch {}
-                nudgeTimer = setTimeout(() => {
-                  try { tv.pause(); } catch {}
-                  attemptCapture(true);
-                }, 70);
+                nudgeTimer = setTimeout(finishNudge, 140);
                 return;
               }
               failOne(r.state === 'sentinel' ? 'clone-gecko-lock' : 'clone-blank');
@@ -3835,8 +4156,8 @@ class MobileVideoController {
           };
 
           timer = setTimeout(() => failOne('clone-timeout'), perTimeout);
-          tv.onerror = () => failOne('clone-load-err');
-          tv.onloadedmetadata = () => {
+          tv.addEventListener('error', () => failOne('clone-load-err'), { once: true, signal: tvAc.signal });
+          tv.addEventListener('loadedmetadata', () => {
             if (settled) return;
             if ((tv.videoWidth || 0) < 2 || (tv.videoHeight || 0) < 2) {
               failOne('audio-only');
@@ -3845,13 +4166,13 @@ class MobileVideoController {
             if (targetT > 0) {
               try {
                 const dur = Number.isFinite(tv.duration) && tv.duration > 0.1 ? tv.duration - 0.05 : targetT;
-                tv.onseeked = () => attemptCapture(false);
+                tv.addEventListener('seeked', () => attemptCapture(false), { once: true, signal: tvAc.signal });
                 tv.currentTime = Math.min(targetT, Math.max(0, dur));
               } catch { attemptCapture(false); }
             } else {
               attemptCapture(false);
             }
-          };
+          }, { once: true, signal: tvAc.signal });
           tv.src = cand.url;
         };
 
@@ -3878,8 +4199,8 @@ class MobileVideoController {
       if (res.state !== 'sentinel' && typeof createImageBitmap === 'function') {
         createImageBitmap(v).then(bmp => {
           try {
-            drawSource(bmp, res.sw, res.sh);
-            try { bmp.close?.(); } catch {}
+            try { drawSource(bmp, res.sw, res.sh); }
+            finally { try { bmp.close?.(); } catch {} }
             const c3 = this._classifyCanvas(ctx, canvas.width, canvas.height);
             if (c3.state === 'ok') {
               exportPng('bitmap', res.glErr, `px=${c3.px}`, res.sw, res.sh);
@@ -3931,12 +4252,11 @@ class MobileVideoController {
   }
 
   bindDockBtn(btn, { onTap, holdDelay, onHold, onHoldEnd }) {
-    let down = null, timer = null, lastTapAt = 0;
+    let down = null, timer = null, ac = null, lastTapAt = 0;
     const cleanup = () => {
       clearTimeout(timer); timer = null;
       btn.classList.remove('mvc-pressed');
-      window.removeEventListener('pointerup', onUp, true);
-      window.removeEventListener('pointercancel', onCancel, true);
+      ac?.abort(); ac = null;
       if (this._abortGesture === cancelPending) this._abortGesture = null;
     };
     const cancelPending = () => {
@@ -3970,8 +4290,10 @@ class MobileVideoController {
       down = { id: e.pointerId, x: e.clientX, y: e.clientY, held: false };
       this._abortGesture = cancelPending;
       btn.classList.add('mvc-pressed');
-      window.addEventListener('pointerup', onUp, true);
-      window.addEventListener('pointercancel', onCancel, true);
+      ac = new AbortController();
+      const opt = { capture: true, signal: ac.signal };
+      window.addEventListener('pointerup', onUp, opt);
+      window.addEventListener('pointercancel', onCancel, opt);
       if (onHold) {
         timer = setTimeout(() => {
           if (!down || this.mode !== 'idle') return;
@@ -3990,8 +4312,8 @@ class MobileVideoController {
 
   attachEventListeners() {
     const isMenuInp = m => {
-      let ae = document.activeElement;
-      while (ae?.shadowRoot?.activeElement) ae = ae.shadowRoot.activeElement;
+      let ae = document.activeElement, sr;
+      for (let d = 0; ae && (sr = this._getSR(ae))?.activeElement && d < 12; d++) ae = sr.activeElement;
       return Boolean(ae && m?.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT' || ae.tagName === 'TEXTAREA'));
     };
     const onResize = () => {
@@ -4012,17 +4334,18 @@ class MobileVideoController {
     };
     window.addEventListener('resize', onResize, PAS);
     window.addEventListener('scroll', e => { if (this.activeVideo) this.onScrollChange(e); }, PAS);
+    if ('onscrollend' in window) window.addEventListener('scrollend', this.boundScrollEndHandler, PAS);
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', onResize, PAS);
       window.visualViewport.addEventListener('scroll', e => { if (this.activeVideo) this.onScrollChange(e); if (this.ui.toast?.classList.contains('mvc-toast-on')) this._syncToastBottom(); }, PAS);
     }
-    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev =>
-      document.addEventListener(ev, () => { this.onFullScreenChange(); setTimeout(() => this.guardianCheck(), 400); }, PAS)
-    );
+    const fsEv = 'onfullscreenchange' in document ? 'fullscreenchange' : 'webkitfullscreenchange';
+    document.addEventListener(fsEv, () => { this.onFullScreenChange(); setTimeout(() => this.guardianCheck(), 400); }, PAS);
     window.addEventListener('blur', e => {
       if (e.target === window) { this.abortActiveGesture(); this._endNativeTempHold(); }
     }, PAS);
     window.addEventListener('pagehide', () => {
+      this._flushPendingSaves();
       this.abortActiveGesture(); this._endNativeTempHold();
     }, PAS);
     window.addEventListener('click', e => {
@@ -4076,7 +4399,7 @@ class MobileVideoController {
     window.addEventListener('keydown', e => {
       if (!e.isTrusted || !this.activeVideo) return;
       const tgt = e.composedPath?.()[0] || e.target;
-      if (this._isEditable(tgt) || this._isEditableFocused()) return;
+      if (this._isEditable(tgt, e.key) || this._isEditableFocused(e.key)) return;
       if (!e.ctrlKey && !e.altKey && !e.metaKey) this._arb.classifier.observeUnhandledKey(e);
       else this._arb.classifier.observeInput(e);
       if (e.key === 'Control' || e.key === 'Shift' || e.key === 'Alt' || e.key === 'Meta') return;
@@ -4095,7 +4418,7 @@ class MobileVideoController {
       if (releasedMedia) this._arb.noteTemporaryOverrideEnd(releasedMedia);
     }, CAP);
     window.addEventListener('pointermove', e => {
-      if (this.mode === 'slide' || this.dragData.isDragging) return;
+      if (this.dragData.isDragging) return;
       if (e.isTrusted) {
         if (e.pointerType === 'mouse' && e.buttons === 0 && this._arb.classifier.hasActiveMousePointer()) {
           this._arb.classifier.releaseStuckMousePointers(e.timeStamp).forEach(m => this._arb.noteTemporaryOverrideEnd(m));
@@ -4180,7 +4503,6 @@ class MobileVideoController {
     });
     this.ui.backdrop.addEventListener('pointercancel', () => { bdId = null; });
     this.ui.backdrop.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (bdId !== null) { bdId = null; this.hideAllMenus(); } });
-    this.attachSpeedButtonListeners();
     this.attachPanelDragListeners();
     const openQuickSkip = dir => {
       this.hideAllMenus();
@@ -4196,17 +4518,41 @@ class MobileVideoController {
     this.bindDockBtn(this.ui.rewindBtn, { onTap: () => { this.showUI(true); this.doSkip(-1); }, holdDelay: () => C.HOLD_MS, onHold: () => openQuickSkip(-1) });
     this.bindDockBtn(this.ui.forwardBtn, { onTap: () => { this.showUI(true); this.doSkip(1); }, holdDelay: () => C.HOLD_MS, onHold: () => openQuickSkip(1) });
     this.bindDockBtn(this.ui.playPauseBtn, { onTap: () => { this.showUI(true); this.handlePlayPauseClick(); }, holdDelay: () => C.HOLD_MS + 40, onHold: () => this.resetToDefaultCorner() });
+    this.bindDockBtn(this.ui.speedBtn, {
+      onTap: () => { this.ensureSpeedMenu(); this.highlightActiveSpeedInMenu(); this.toggleMenu(this.ui.speedMenu, this.ui.speedBtn); },
+      holdDelay: () => C.HOLD_MS,
+      onHold: () => {
+        if (!this.activeVideo) return;
+        if (this.anyMenuOpen() && this.ui.speedMenu?.style.display !== 'flex') this.hideAllMenus();
+        const next = this.toggleCrossSpeed(1.0, this.settings.preferredSpeed || 1.8, true);
+        this.highlightActiveSpeedInMenu();
+        this.showToast(`↺ Speed: ${next.toFixed(2)}×`);
+        this.vibrate(C.HOLD_VIBRATE);
+      }
+    });
+    this.ui.speedBtn.addEventListener('wheel', e => {
+      if (e.ctrlKey || e.metaKey || !this.activeVideo || this.mode !== 'idle') return;
+      e.preventDefault(); e.stopPropagation();
+      const step = e.shiftKey ? 0.1 : 0.05;
+      const dir = e.deltaY < 0 ? 1 : (e.deltaY > 0 ? -1 : 0);
+      if (!dir) return;
+      const n = this._stepSpeed(this.activeVideo.playbackRate, dir * step);
+      this.setVideoRate(this.activeVideo, n, true);
+      this.updateSpeedDisplay(); this.highlightActiveSpeedInMenu();
+      this.showUI(true);
+      this.showToast(`🖱️ Speed: ${n.toFixed(2)}×`);
+    }, { passive: false });
     let preRate = 1.0;
     this.bindDockBtn(this.ui.settingsBtn, {
       onTap: () => { this.ensureSettingsMenu(); this.toggleMenu(this.ui.settingsMenu, this.ui.settingsBtn); },
       holdDelay: () => C.HOLD_MS + 40,
       onHold: () => {
         if (!this.activeVideo) return;
-        if (this.anyMenuOpen()) this.hideAllMenus();
+        if (this.anyMenuOpen() && this.ui.speedMenu?.style.display !== 'flex') this.hideAllMenus();
         this.isTempSpeedBoost = true; preRate = this.activeVideo.playbackRate;
         const boostRate = preRate >= 1.95 ? Math.min(16, Math.round(preRate * 1.5 * 100) / 100) : 2.0;
         this.setVideoRate(this.activeVideo, boostRate, false, false);
-        this.updateSpeedDisplay();
+        this.updateSpeedDisplay(); this.highlightActiveSpeedInMenu();
         this.showToast(`⚡ ${boostRate.toFixed(2)}x Hold Boost`); this.vibrate(14);
         this.ui.settingsBtn.style.transform = 'scale(0.88)'; this.ui.settingsBtn.style.color = '#ffd60a';
       },
@@ -4215,7 +4561,7 @@ class MobileVideoController {
         if (e?.cancelable) e.preventDefault();
         this.isTempSpeedBoost = false;
         this.setVideoRate(this.activeVideo, preRate, false, false);
-        this.updateSpeedDisplay(); this.showToast(`✨ Restored ${preRate.toFixed(2)}x`);
+        this.updateSpeedDisplay(); this.highlightActiveSpeedInMenu(); this.showToast(`✨ Restored ${preRate.toFixed(2)}x`);
         this.ui.settingsBtn.style.transform = ''; this.ui.settingsBtn.style.color = '';
       }
     });
@@ -4226,9 +4572,9 @@ class MobileVideoController {
     if (e.key === 'Escape' && !e.defaultPrevented && this.anyMenuOpen()) {
       e.preventDefault(); this._arb.classifier.retractHandledKey(e); this.hideAllMenus(); return;
     }
-    if (!this.settings.keyboardShortcuts || !this.activeVideo || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key === 'Process' || e.key === 'Dead' || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!this.settings.keyboardShortcuts || !this.activeVideo || e.defaultPrevented || e.isComposing || (e.key === 'Unidentified' && !e.code) || e.key === 'Process' || e.key === 'Dead' || e.ctrlKey || e.altKey || e.metaKey) return;
     const t = e.composedPath?.()[0] || e.target;
-    if (this._isEditable(t) || this._isEditableFocused()) return;
+    if (this._isEditable(t, e.key) || this._isEditableFocused(e.key)) return;
     const sig = `${e.code || e.key}:${e.timeStamp}`;
     if (sig === this._lastKeySig) return;
     const k = e.key.toLowerCase(), c = e.code, ascii = /^[\x20-\x7e]$/.test(e.key), isYT = this._isYouTubeHost();
@@ -4288,249 +4634,6 @@ class MobileVideoController {
     if (handled) this._arb.classifier.retractHandledKey(e);
   }
 
-  _getSpeedToastPos() {
-    const { width: vw, height: vh, ox, oy } = this.vp();
-    if (!this.activeVideo?.isConnected) return { top: '50%', left: '50%' };
-    const vr = this.activeVideo.getBoundingClientRect();
-    if (vr.width < 20 || vr.height < 20) {
-      return { top: `${Math.round(oy + vh / 2)}px`, left: `${Math.round(ox + vw / 2)}px` };
-    }
-    const minY = oy + 60, minX = ox + 70;
-    return {
-      top: `${Math.round(this.clamp(vr.top + vr.height / 2, minY, Math.max(minY, oy + vh - 60)))}px`,
-      left: `${Math.round(this.clamp(vr.left + vr.width / 2, minX, Math.max(minX, ox + vw - 70)))}px`
-    };
-  }
-
-  attachSpeedButtonListeners() {
-    let held = false, cancelled = false;
-    const detachWin = pid => {
-      window.removeEventListener('pointermove', onMove, true);
-      window.removeEventListener('pointerup', end, true);
-      window.removeEventListener('pointercancel', end, true);
-      if (pid != null) {
-        try { if (this.ui.speedBtn.hasPointerCapture(pid)) this.ui.speedBtn.releasePointerCapture(pid); } catch {}
-      }
-      if (this._abortGesture === abortSlide) this._abortGesture = null;
-    };
-    const resetSlideUI = () => {
-      cancelAnimationFrame(this.timers.slideRaf); this.timers.slideRaf = null;
-      this.clr('slideWrite'); this.clr('slideSettle'); this.clr('slideVib');
-      if (this.mode === 'slide') this.mode = 'idle';
-      this.isTickingSlider = false; this.sliderData = { isSliding: false };
-      this._lastSnappedFlag = false;
-      this.ui.panel.classList.remove('mvc-sliding');
-      this.ui.wrap?.classList.remove('mvc-active-gpu');
-      this.ui.speedBtn.style.width = '';
-      this.ui.speedBtn.style.minWidth = '';
-      this.ui.speedBtn.style.transform = ''; this.ui.speedBtn.classList.remove('snapped');
-      this.ui.speedToast.classList.remove('snapped'); this.hideSpeedToast();
-    };
-    const slideLoop = () => {
-      const s = this.sliderData;
-      if (!s.isSliding || !this.activeVideo) {
-        this.isTickingSlider = false;
-        this.timers.slideRaf = null;
-        return;
-      }
-      if (s.dirty) {
-        s.dirty = false;
-        this.updateSpeedSlider();
-      }
-      this.timers.slideRaf = requestAnimationFrame(slideLoop);
-    };
-    const abortSlide = () => {
-      const s = this.sliderData, pid = s?.pointerId;
-      const wasSliding = Boolean(s?.isSliding), restoreRate = s?.startRate;
-      this.clr('longPress');
-      detachWin(pid);
-      resetSlideUI();
-      if (wasSliding && this.activeVideo && Number.isFinite(restoreRate)) {
-        this.setVideoRate(this.activeVideo, restoreRate, false, false);
-        this.updateSpeedDisplay();
-      }
-    };
-    const onMove = e => {
-      const s = this.sliderData;
-      if (s.startY == null || (s.pointerId != null && e.pointerId !== s.pointerId) || !this.activeVideo || held || cancelled) return;
-      const dx = e.clientX - s.startX, dy = e.clientY - s.startY;
-      if (!s.isSliding && Math.abs(dx) > C.DRAG_PX && Math.abs(dx) > Math.abs(dy)) {
-        cancelled = true; this.clr('longPress'); return;
-      }
-      e.stopPropagation();
-      if (!s.isSliding && Math.abs(dy) > C.DRAG_PX) {
-        this.clr('longPress');
-        this.clr('speedToast');
-        this.ui.speedBtn.style.width = s.lockedWidth;
-        this.ui.speedBtn.style.minWidth = s.lockedWidth;
-        this.ui.panel.classList.add('mvc-sliding');
-        this.ui.wrap?.classList.add('mvc-active-gpu');
-        const entryNow = performance.now();
-        s.isSliding = true; s.dirty = true;
-        s.lastRateWriteAt = 0; s.lastWrittenRate = s.startRate; s.lastShownRate = null;
-        s.hadLiveWrite = false; s.writeSeq = 0;
-        s.lastVibAt = entryNow; s.lastTargetRate = Math.round(s.startRate * 100) / 100;
-        this.mode = 'slide';
-        if (this.anyMenuOpen()) this.hideAllMenus();
-        this.showUI(true);
-        if (this.activeVideo.paused) this.activeVideo.play().catch(() => {});
-        this.ui.speedBtn.style.transform = 'scale(1.08)';
-        this.syncOverlayRoot();
-        Object.assign(this.ui.speedToast.style, s.toastPosition);
-        this.timers.slideVib = setTimeout(() => { this.timers.slideVib = null; this.vibrate(8); }, 0);
-        if (!this.isTickingSlider) {
-          this.isTickingSlider = true;
-          this.timers.slideRaf = requestAnimationFrame(slideLoop);
-        }
-      }
-      if (s.isSliding) {
-        s.currentY = e.clientY;
-        s.dirty = true;
-      }
-    };
-    const end = e => {
-      const s = this.sliderData;
-      if (s.startY == null || (s.pointerId != null && e.pointerId !== s.pointerId)) return;
-      e.stopPropagation(); this.clr('longPress');
-      detachWin(e.pointerId);
-      const wasSliding = Boolean(s.isSliding);
-      const finalRate = Number.isFinite(s.lastTargetRate)
-        ? s.lastTargetRate
-        : (this.activeVideo ? Math.round(this.activeVideo.playbackRate * 100) / 100 : 1.0);
-      const hadLiveWrite = Boolean(s.hadLiveWrite);
-      const startX = s.startX, startY = s.startY;
-      resetSlideUI();
-      if (wasSliding && this.activeVideo) {
-        const alreadyAtFinal = Math.abs(this.activeVideo.playbackRate - finalRate) < 0.002;
-        this.setVideoRate(this.activeVideo, finalRate, true);
-        if (alreadyAtFinal && hadLiveWrite) {
-          this._arb.noteWrite(this.activeVideo, finalRate);
-          try { this.activeVideo.dispatchEvent(new Event('ratechange')); } catch {}
-        }
-        this.updateSpeedDisplay();
-        this.suppressTapUntil = Date.now() + 140;
-        if (e.pointerType !== 'touch') this.swallowNextClick(140);
-      } else if (!held && !cancelled && e.type === 'pointerup') {
-        const dx = e.clientX - (startX ?? e.clientX), dy = e.clientY - startY;
-        if (dx * dx + dy * dy <= 400) {
-          this.ensureSpeedMenu(); this.highlightActiveSpeedInMenu(); this.toggleMenu(this.ui.speedMenu, this.ui.speedBtn);
-        }
-      }
-      this.clr('hide'); this.timers.hide = setTimeout(() => this.hideUI(), C.FADE_TIMEOUT);
-    };
-    this.ui.speedBtn.addEventListener('wheel', e => {
-      if (e.ctrlKey || e.metaKey || !this.activeVideo || this.mode !== 'idle') return;
-      e.preventDefault(); e.stopPropagation();
-      const step = e.shiftKey ? 0.1 : 0.05;
-      const dir = e.deltaY < 0 ? 1 : (e.deltaY > 0 ? -1 : 0);
-      if (!dir) return;
-      const n = this._stepSpeed(this.activeVideo.playbackRate, dir * step);
-      this.setVideoRate(this.activeVideo, n, true);
-      this.updateSpeedDisplay(); this.highlightActiveSpeedInMenu();
-      this.showUI(true);
-      this.showToast(`🖱️ Speed: ${n.toFixed(2)}×`);
-    }, { passive: false });
-    this.ui.speedBtn.addEventListener('touchstart', e => e.stopPropagation(), PAS);
-    this.ui.speedBtn.addEventListener('pointerdown', e => {
-      if ((e.pointerType === 'mouse' && e.button !== 0) || this.mode !== 'idle') return;
-      this.abortActiveGesture();
-      e.stopPropagation(); e.preventDefault();
-      const curRate = this.activeVideo ? this.activeVideo.playbackRate : 1.0;
-      const bw = this.ui.speedBtn.offsetWidth;
-      this.sliderData = {
-        pointerId: e.pointerId, pointerType: e.pointerType || 'touch',
-        startX: e.clientX, startY: e.clientY, currentY: e.clientY,
-        startRate: curRate, isSliding: false, dirty: false,
-        lockedWidth: `${bw > 0 ? bw : 54}px`,
-        toastPosition: this._getSpeedToastPos(),
-        lastRateWriteAt: 0, lastWrittenRate: curRate, lastShownRate: null,
-        hadLiveWrite: false, writeSeq: 0, lastVibAt: 0, lastTargetRate: null
-      };
-      held = false; cancelled = false; this.lastSnappedValue = null; this._lastSnappedFlag = false;
-      this._abortGesture = abortSlide;
-      try { this.ui.speedBtn.setPointerCapture(e.pointerId); } catch {}
-      window.addEventListener('pointermove', onMove, CAP);
-      window.addEventListener('pointerup', end, true);
-      window.addEventListener('pointercancel', end, true);
-      this.clr('longPress');
-      this.timers.longPress = setTimeout(() => {
-        if (this.activeVideo && !this.sliderData.isSliding && !cancelled && this.mode === 'idle') {
-          if (this.anyMenuOpen()) this.hideAllMenus();
-          const next = this.toggleCrossSpeed(1.0, this.settings.preferredSpeed || 1.8, true);
-          this.pulseBtn(this.ui.speedBtn);
-          this.showToast(`↺ Speed: ${next.toFixed(2)}x`);
-          this.vibrate(C.HOLD_VIBRATE); held = true;
-        }
-      }, C.HOLD_MS);
-    });
-  }
-
-  _commitLiveSlideRate() {
-    const cs = this.sliderData, vid = this.activeVideo;
-    if (!cs?.isSliding || !vid || !Number.isFinite(cs.lastTargetRate)) return;
-    const target = cs.lastTargetRate;
-    cs.lastRateWriteAt = performance.now();
-    if (Math.abs(vid.playbackRate - target) < 0.002) { cs.lastWrittenRate = target; return; }
-    cs.hadLiveWrite = true;
-    cs.lastWrittenRate = target;
-    cs.writeSeq = (cs.writeSeq || 0) + 1;
-    this._arb.noteWrite(vid, target, { suppressPropagation: true });
-    vid.playbackRate = target;
-  }
-
-  updateSpeedSlider() {
-    const s = this.sliderData;
-    if (!s.isSliding || !this.activeVideo) return;
-    const dy = s.startY - s.currentY;
-    const delta = Math.sign(dy) * Math.pow(Math.abs(dy), C.SLIDER_POW) * C.SLIDER_SENS;
-    const raw = s.startRate + delta;
-    let rate = this.clamp(raw, 0.1, 16), snapped = false, pt = null;
-    if (raw <= 0.1 || raw >= 16) { s.startY = s.currentY; s.startRate = rate; }
-    for (let i = 0; i < C.SNAPS.length; i++) {
-      const p = C.SNAPS[i], d = Math.abs(rate - p);
-      if (d < C.SNAP_THRESH) {
-        const g = (1 - d / C.SNAP_THRESH) * C.SNAP_PULL;
-        rate = rate * (1 - g) + p * g;
-        if (Math.abs(rate - p) < 0.025) rate = p;
-        snapped = true; pt = p; break;
-      }
-    }
-    const now = performance.now();
-    if (snapped && pt !== this.lastSnappedValue) {
-      this.lastSnappedValue = pt;
-      if (now - (s.lastVibAt || 0) >= 140) {
-        s.lastVibAt = now;
-        this.clr('slideVib');
-        this.timers.slideVib = setTimeout(() => { this.timers.slideVib = null; this.vibrate(5); }, 0);
-      }
-    } else if (!snapped) this.lastSnappedValue = null;
-    const qRate = Math.round(rate * 100) / 100;
-    const prevTarget = s.lastTargetRate;
-    s.lastTargetRate = qRate;
-    if (!this.timers.slideWrite && (now - s.lastRateWriteAt >= 110) && Math.abs(s.lastWrittenRate - qRate) >= 0.025) {
-      s.lastRateWriteAt = now;
-      this.clr('slideSettle');
-      this.timers.slideWrite = setTimeout(() => {
-        this.timers.slideWrite = null;
-        this._commitLiveSlideRate();
-      }, 0);
-    } else if (qRate !== prevTarget && Math.abs(s.lastWrittenRate - qRate) >= 0.005) {
-      this.clr('slideSettle');
-      this.timers.slideSettle = setTimeout(() => {
-        this.timers.slideSettle = null;
-        this._commitLiveSlideRate();
-      }, 110);
-    }
-    if (qRate !== s.lastShownRate) {
-      s.lastShownRate = qRate;
-      this.showSpeedToast(qRate, false);
-    }
-    if (snapped !== this._lastSnappedFlag) {
-      this._lastSnappedFlag = snapped;
-      this.ui.speedToast.classList.toggle('snapped', snapped);
-    }
-  }
-
   setWrapPosition(x, y) {
     if (!this.ui.wrap) return;
     const rx = Math.round(x), ry = Math.round(y);
@@ -4539,10 +4642,33 @@ class MobileVideoController {
     this.ui.wrap.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
   }
 
+  _topLayerSelector() {
+    if (this._tlSel === null) {
+      let pop = false;
+      try { pop = typeof CSS?.supports === 'function' && CSS.supports('selector(:popover-open)'); } catch {}
+      this._tlSel = pop ? 'dialog:modal, [popover]:popover-open' : 'dialog:modal';
+    }
+    return this._tlSel;
+  }
+
+  _isFixedCB(st) {
+    if (!st) return false;
+    return st.transform !== 'none' ||
+      (st.translate && st.translate !== 'none') ||
+      (st.scale && st.scale !== 'none') ||
+      (st.rotate && st.rotate !== 'none') ||
+      st.filter !== 'none' ||
+      st.perspective !== 'none' ||
+      (st.backdropFilter && st.backdropFilter !== 'none') ||
+      (st.contentVisibility === 'auto' || st.contentVisibility === 'hidden') ||
+      /\b(layout|paint|strict|content)\b/.test(st.contain || '') ||
+      /\b(transform|translate|scale|rotate|perspective|filter|backdrop-filter|contain)\b/.test(st.willChange || '');
+  }
+
   getPreferredContainer(video, knownScrollParent = null) {
     const fs = this.fsEl(), m = this._getFsMount(fs);
     if (m) return m;
-    const dlg = video && this.findMatchingComposedAncestor(video, 'dialog[open]');
+    const dlg = video && this.findMatchingComposedAncestor(video, this._topLayerSelector());
     if (dlg && this.ensureContainerStyles(dlg)) return dlg;
     if (video?.tagName === 'AUDIO') return document.body;
     const rawHost = (location.hostname || '').toLowerCase(), host = rawHost.replace(/^www\./, '');
@@ -4620,10 +4746,7 @@ class MobileVideoController {
   _isStaticBody(now) {
     const c = this._bodyStaticCache;
     if (c.time > 0 && now - c.time < 2000) return c.val;
-    const isCB = st => st.position !== 'static' || st.transform !== 'none' || st.filter !== 'none' || st.perspective !== 'none' ||
-      (st.backdropFilter && st.backdropFilter !== 'none') ||
-      /\b(layout|paint|strict|content)\b/.test(st.contain || '') ||
-      /\b(transform|perspective|filter|backdrop-filter)\b/.test(st.willChange || '');
+    const isCB = st => st.position !== 'static' || this._isFixedCB(st);
     c.cb = isCB(getComputedStyle(document.body)) ? 'body' : (isCB(getComputedStyle(document.documentElement)) ? 'html' : 'icb');
     c.val = c.cb === 'icb';
     c.time = now;
@@ -4638,16 +4761,12 @@ class MobileVideoController {
     const rootLocked = htmlOv === 'hidden' || htmlOv === 'clip' || bodyOv === 'hidden' || bodyOv === 'clip';
     let fixedVid = false;
     if (this._isStaticBody(now)) {
-      const isFixedCB = st => st.transform !== 'none' || st.filter !== 'none' || st.perspective !== 'none' ||
-        (st.backdropFilter && st.backdropFilter !== 'none') ||
-        /\b(layout|paint|strict|content)\b/.test(st.contain || '') ||
-        /\b(transform|perspective|filter|backdrop-filter)\b/.test(st.willChange || '');
       let fixedBelow = getComputedStyle(v).position === 'fixed';
       let el = this.getComposedParentElement(v);
       for (let d = 0; el && el !== document.body && el !== document.documentElement && d < 24; d++) {
         const st = getComputedStyle(el);
         if (st.position === 'fixed') fixedBelow = true;
-        else if (fixedBelow && isFixedCB(st)) fixedBelow = false;
+        else if (fixedBelow && this._isFixedCB(st)) fixedBelow = false;
         el = this.getComposedParentElement(el);
       }
       fixedVid = fixedBelow;
@@ -4701,10 +4820,10 @@ class MobileVideoController {
       if (pw > 0 && ph > 0) { this.ui.width = pw; this.ui.height = ph; this._panelMeasured = true; }
     }
     if (this.activeVideo.tagName === 'AUDIO') {
-      const v = this.vp(), ar = this.activeVideo.getBoundingClientRect(), st = getComputedStyle(this.activeVideo);
+      const v = this.vp(), ar = this._getElementViewportRect(this.activeVideo);
       const minX = v.ox + C.EDGE, maxX = Math.max(minX, v.ox + v.width - this.ui.width - C.EDGE);
       const minY = v.oy + C.EDGE, maxY = Math.max(minY, v.oy + v.height - this.ui.height - C.EDGE);
-      const visAudio = st.display !== 'none' && st.visibility !== 'hidden' && parseFloat(st.opacity) > 0.02 && ar.width >= 120 && ar.height >= 20 && ar.bottom > 0 && ar.top < v.h;
+      const visAudio = this._isElementVisible(this.activeVideo, 0.02) && ar.width >= 120 && ar.height >= 20 && ar.bottom > 0 && ar.top < v.h;
       if (!visAudio) {
         this.ui.wrap.classList.add('mvc-audio-dock');
         const defX = this.clamp(v.ox + v.width - this.ui.width - 18, minX, maxX);
@@ -4793,19 +4912,15 @@ class MobileVideoController {
       let clipEl = null, clipR = null, vidClipEl = null, touchLocked = false, stack = false, snapStage = false, fixed = false, reached = false;
       const vidPos = getComputedStyle(this.activeVideo).position;
       let fixedBelow = vidPos === 'fixed', absBelow = vidPos === 'absolute';
-      const isFixedCB = st => st.transform !== 'none' || st.filter !== 'none' || st.perspective !== 'none' ||
-        (st.backdropFilter && st.backdropFilter !== 'none') ||
-        /\b(layout|paint|strict|content)\b/.test(st.contain || '') ||
-        /\b(transform|perspective|filter|backdrop-filter)\b/.test(st.willChange || '');
       let el = this.getComposedParentElement(this.activeVideo);
       for (let d = 0; el && d < 32; d++) {
         if (el === document.documentElement) { reached = true; break; }
         const role = el.getAttribute?.('role');
-        if (role === 'dialog' || role === 'alertdialog' || el.getAttribute?.('aria-modal') === 'true' || el.tagName === 'DIALOG') hasModal = true;
+        if (role === 'dialog' || role === 'alertdialog' || el.getAttribute?.('aria-modal') === 'true' || el.tagName === 'DIALOG' || (el.hasAttribute?.('popover') && this._topLayerSelector().includes('popover') && el.matches?.(':popover-open'))) hasModal = true;
         const ch = el.clientHeight, st = getComputedStyle(el);
         const isBody = el === document.body;
         const clipped = st.overflowY === 'hidden' || st.overflowY === 'clip', tl = st.touchAction === 'none';
-        const cbFixed = isFixedCB(st);
+        const cbFixed = this._isFixedCB(st);
         const canClipVideo = (!fixedBelow || cbFixed) && (!absBelow || st.position !== 'static' || cbFixed);
         if (!isBody && clipped && canClipVideo && !vidClipEl) {
           const er = el.getBoundingClientRect();
@@ -4967,17 +5082,19 @@ class MobileVideoController {
 
   attachPanelDragListeners() {
     this.stopEv(this.ui.panel);
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const plat = navigator.userAgentData?.platform || navigator.platform || '';
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/mac/i.test(plat) && navigator.maxTouchPoints > 1);
     this.ui.panel.addEventListener(
       'touchmove',
       e => { if (isIOS && e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); },
       isIOS ? { passive: false } : PAS
     );
     this.ui.panel.onpointerdown = e => {
-      if ((e.pointerType === 'mouse' && e.button !== 0) || e.target === this.ui.speedBtn || this.mode !== 'idle') return;
+      if ((e.pointerType === 'mouse' && e.button !== 0) || this.mode !== 'idle') return;
       e.stopPropagation(); this.showUI(true);
       if (this._abortDrag) { const prev = this._abortDrag; this._abortDrag = null; prev(); }
       const pid = e.pointerId;
+      const dragAc = new AbortController();
       this.dragData = {
         pointerId: pid, startLocalX: this.currentPos.x, startLocalY: this.currentPos.y,
         currentLocalX: this.currentPos.x, currentLocalY: this.currentPos.y,
@@ -4986,9 +5103,7 @@ class MobileVideoController {
         defaultX: 0, defaultY: 0, snappedToCorner: false, isDragging: false
       };
       const detachDrag = () => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onEnd);
-        window.removeEventListener('pointercancel', onEnd);
+        dragAc.abort();
         try { if (this.ui.panel.hasPointerCapture(pid)) this.ui.panel.releasePointerCapture(pid); } catch {}
         this.ui.panel.classList.remove('mvc-dragging');
         this.ui.wrap?.classList.remove('mvc-active-gpu');
@@ -5001,7 +5116,7 @@ class MobileVideoController {
         this.dragData = { isDragging: false, pointerId: null };
       };
       const onMove = me => {
-        if (me.pointerId !== pid || this.mode === 'hold' || this.mode === 'slide') return;
+        if (me.pointerId !== pid || this.mode === 'hold') return;
         const rdx = me.clientX - this.dragData.startX, rdy = me.clientY - this.dragData.startY;
         if (!this.dragData.isDragging && rdx * rdx + rdy * rdy > C.DRAG_PX * C.DRAG_PX) {
           if (this._abortGesture) { const g = this._abortGesture; this._abortGesture = null; g(); }
@@ -5014,17 +5129,18 @@ class MobileVideoController {
           this.ui.panel.classList.add('mvc-dragging');
           this.ui.wrap?.classList.add('mvc-active-gpu');
           try { this.ui.panel.setPointerCapture(pid); } catch {}
+          this.ui.panel.addEventListener('lostpointercapture', onEnd, dSig);
           this.showUI(true); this.vibrate(6);
         }
         if (this.dragData.isDragging) {
           this.dragData.dx = me.clientX - this.dragData.startX;
           this.dragData.dy = me.clientY - this.dragData.startY;
           me.stopPropagation(); me.stopImmediatePropagation();
-          if (me.cancelable) me.preventDefault();
           if (!this.isTickingDrag) { this.isTickingDrag = true; requestAnimationFrame(() => this.updateDragPosition()); }
         }
       };
       const onEnd = ee => {
+        if (ee?.type === 'lostpointercapture' && ee.target !== this.ui.panel) return;
         if (ee && ee.pointerId !== undefined && ee.pointerId !== pid) return;
         detachDrag();
         if (this.dragData.isDragging) {
@@ -5033,14 +5149,13 @@ class MobileVideoController {
           let switched = null;
           if (!this.dragData.snappedToCorner && this.visibleVideos.size > 1 && this.activeVideo) {
             const cx = wr.left + wr.width / 2, cy = wr.top + wr.height / 2;
-            const cr = this.activeVideo.getBoundingClientRect();
+            const cr = this._getElementViewportRect(this.activeVideo);
             if (cx < cr.left || cx > cr.right || cy < cr.top || cy > cr.bottom) {
               for (const ov of this.visibleVideos) {
                 if (ov === this.activeVideo || !ov.isConnected) continue;
-                const or = ov.getBoundingClientRect();
+                const or = this._getElementViewportRect(ov);
                 if (!this.isVideoInViewport(ov, or)) continue;
-                const st = getComputedStyle(ov);
-                if (st.visibility === 'hidden' || st.display === 'none' || parseFloat(st.opacity) === 0) continue;
+                if (!this._isElementVisible(ov)) continue;
                 if (cx >= or.left && cx <= or.right && cy >= or.top && cy <= or.bottom) { switched = ov; break; }
               }
             }
@@ -5054,7 +5169,7 @@ class MobileVideoController {
             if (this.ui.wrap.classList.contains('mvc-audio-dock')) {
               this.manualOffset = { x: wr.left, y: wr.top };
             } else if (this.activeVideo?.tagName === 'AUDIO') {
-              const ar = this.activeVideo.getBoundingClientRect();
+              const ar = this._getElementViewportRect(this.activeVideo);
               this.manualOffset = { x: wr.left - ar.left, y: wr.top - ar.top };
             } else {
               const box = this.getUntransformedVideoBox();
@@ -5070,9 +5185,10 @@ class MobileVideoController {
         this.clr('hide'); this.timers.hide = setTimeout(() => this.hideUI(), C.FADE_TIMEOUT);
       };
       this._abortDrag = abortDrag;
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onEnd);
-      window.addEventListener('pointercancel', onEnd);
+      const dSig = { signal: dragAc.signal };
+      window.addEventListener('pointermove', onMove, { passive: true, signal: dragAc.signal });
+      window.addEventListener('pointerup', onEnd, dSig);
+      window.addEventListener('pointercancel', onEnd, dSig);
     };
   }
 
@@ -5125,8 +5241,17 @@ class MobileVideoController {
     for (let s = 0; s < stack.length; s++) stackIdx.set(stack[s], s);
     const isModalBg = (n, st) => {
       if (st.position !== 'fixed' || st.visibility === 'hidden' || st.display === 'none' || parseFloat(st.opacity) < 0.9) return false;
-      const m = (st.backgroundColor || '').match(/rgba?\(\s*\d+[\s,]+\d+[\s,]+\d+(?:[\s,/]+([\d.]+))?\s*\)/);
-      if (!m || (m[1] !== undefined && parseFloat(m[1]) < 0.9)) return false;
+      const bg = st.backgroundColor || '';
+      if (!bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') return false;
+      const alphaM = bg.match(/\/\s*(none|[\d.]+)(%?)\s*\)|rgba\(\s*[^,]+,\s*[^,]+,\s*[^,]+,\s*(none|[\d.]+)(%?)\s*\)/i);
+      if (alphaM) {
+        const rawStr = alphaM[1] ?? alphaM[3];
+        const isPct = Boolean(alphaM[2] || alphaM[4]);
+        const a = rawStr.toLowerCase() === 'none' ? 0 : (isPct ? parseFloat(rawStr) / 100 : parseFloat(rawStr));
+        if (Number.isFinite(a) && a < 0.9) return false;
+      } else if (!/^(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(/i.test(bg)) {
+        return false;
+      }
       const er = n.getBoundingClientRect();
       return er.width >= vw * 0.85 && er.height >= vh * 0.85;
     };
@@ -5193,10 +5318,9 @@ class MobileVideoController {
     const { w: vw, h: vh } = this.vp(), viewArea = Math.max(1, vw * vh), matched = [];
     for (const v of this.visibleVideos) {
       if (!v.isConnected) continue;
-      const r = v.getBoundingClientRect();
+      const r = this._getElementViewportRect(v);
       if (x < r.left - 10 || x > r.right + 10 || y < r.top - 10 || y > r.bottom + 10) continue;
-      const st = getComputedStyle(v);
-      if (st.visibility === 'hidden' || st.display === 'none' || parseFloat(st.opacity) === 0) continue;
+      if (!this._isElementVisible(v)) continue;
       matched.push({ v, r, totalArea: r.width * r.height, chain: null });
     }
     if (!matched.length) return;
@@ -5220,8 +5344,7 @@ class MobileVideoController {
       if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) { this.visibleVideos.delete(v); continue; }
       const visL = Math.max(r.left, 0), visR = Math.min(r.right, vw), visT = Math.max(r.top, 0), visB = Math.min(r.bottom, vh);
       if (visR <= visL || visB <= visT || !this.isVideoInViewport(v, r)) continue;
-      const st = getComputedStyle(v);
-      if (st.visibility === 'hidden' || st.display === 'none' || parseFloat(st.opacity) === 0) { pending = true; continue; }
+      if (!this._isElementVisible(v)) { pending = true; continue; }
       const totalArea = Math.max(1, r.width * r.height), visibleArea = (visR - visL) * (visB - visT);
       const baseArea = (v.offsetWidth > 0 && v.offsetHeight > 0) ? Math.min(totalArea, v.offsetWidth * v.offsetHeight) : totalArea;
       const visibleRatio = Math.min(1, visibleArea / Math.max(1, Math.min(baseArea, viewArea))), areaShare = visibleArea / viewArea, totalShare = totalArea / viewArea;
@@ -5277,8 +5400,8 @@ class MobileVideoController {
         if (!a?.isConnected) { this._trackedAudios.delete(a); continue; }
         const hasSrc = Boolean(a.currentSrc || a.src || a.srcObject || a.querySelector?.('source[src]'));
         const playing = !a.paused && !a.ended && a.readyState >= 1;
-        const ar = this._getElementViewportRect(a), st = getComputedStyle(a);
-        const vis = st.display !== 'none' && st.visibility !== 'hidden' && parseFloat(st.opacity) > 0.02 && ar.width >= 120 && ar.height >= 20 && ar.bottom > 0 && ar.top < vh;
+        const ar = this._getElementViewportRect(a);
+        const vis = this._isElementVisible(a, 0.02) && ar.width >= 120 && ar.height >= 20 && ar.bottom > 0 && ar.top < vh;
         if (!playing && !(vis && a.controls && (hasSrc || a.readyState >= 1))) continue;
         if (!a.controls && Number.isFinite(a.duration) && a.duration > 0 && a.duration < 3) continue;
         const sc = (playing ? 20 : 0) + (!a.muted && a.volume > 0.001 ? 5 : 0) + (vis ? 4 : 0) + (a === this.activeVideo ? 2 : 0);
@@ -5331,10 +5454,14 @@ class MobileVideoController {
     if (spChanged) {
       if (this.currentScrollParent && this.currentScrollParent !== window) {
         this.currentScrollParent.removeEventListener('scroll', this.boundScrollHandler);
+        if ('onscrollend' in window) this.currentScrollParent.removeEventListener('scrollend', this.boundScrollEndHandler);
       }
       this.currentScrollParent = nsp;
       this._innerHasSticky = this._hasStickyInsideScroller(v, nsp);
-      if (nsp && nsp !== window) nsp.addEventListener('scroll', this.boundScrollHandler, PAS);
+      if (nsp && nsp !== window) {
+        nsp.addEventListener('scroll', this.boundScrollHandler, PAS);
+        if ('onscrollend' in window) nsp.addEventListener('scrollend', this.boundScrollEndHandler, PAS);
+      }
       this.lastPositionedVideo = null; this._detCache = null;
     }
     const target = this.getPreferredContainer(v, nsp);
@@ -5374,7 +5501,10 @@ class MobileVideoController {
       this.activeVideo.removeEventListener('timeupdate', this.timeUpdateHandler);
       VID_EV.forEach(ev => this.activeVideo.removeEventListener(ev, this));
       this.videoResizeObserver?.disconnect(); this.videoMutationObserver?.disconnect();
-      if (this.currentScrollParent && this.currentScrollParent !== window) this.currentScrollParent.removeEventListener('scroll', this.boundScrollHandler);
+      if (this.currentScrollParent && this.currentScrollParent !== window) {
+        this.currentScrollParent.removeEventListener('scroll', this.boundScrollHandler);
+        if ('onscrollend' in window) this.currentScrollParent.removeEventListener('scrollend', this.boundScrollEndHandler);
+      }
       this.currentScrollParent = null; this._innerHasSticky = false;
     }
     if (this.isTempSpeedBoost) {
@@ -5399,6 +5529,7 @@ class MobileVideoController {
     if (v) {
       if (!this.isUIBuilt) this.wakeUpUI();
       this._applyInitialSpeedIfNeeded(v);
+      if (v.tagName === 'VIDEO') this._probeVideoFps(v);
       this.applyVideoTransform();
       this.applyVideoFilters();
       this.currentScrollParent = this.findScrollableParent(v);
@@ -5406,6 +5537,7 @@ class MobileVideoController {
       this._lastContainerCheck = performance.now();
       if (this.currentScrollParent && this.currentScrollParent !== window) {
         this.currentScrollParent.addEventListener('scroll', this.boundScrollHandler, PAS);
+        if ('onscrollend' in window) this.currentScrollParent.addEventListener('scrollend', this.boundScrollEndHandler, PAS);
       }
       this.attachUIToVideo(v, false, this.getPreferredContainer(v, this.currentScrollParent));
       this.videoResizeObserver.observe(v);
@@ -5440,6 +5572,7 @@ class MobileVideoController {
         else this.timers.prewarmMenu = setTimeout(warm, 650);
       }
     } else {
+      this._scheduleAudioSuspend();
       if (this.isCurrentVideoReels) this.hasPendingReelsBridge = true;
       this.scheduleIdleCleanup({ immediateHide: Boolean(opts.immediateHide), reelsDelay: 900 });
     }
@@ -5481,6 +5614,7 @@ class MobileVideoController {
           this.startPostSwipeGlideTracker();
         }
       }
+      if (this.ui.backdrop?.style.display === 'block') this.syncBackdropCutout();
     }
   }
 
@@ -5498,6 +5632,7 @@ class MobileVideoController {
           this._applyInitialSpeedIfNeeded(v);
         }
         this._syncLateAudioFx(v);
+        if (v.tagName === 'VIDEO') this._probeVideoFps(v);
         this.updateSpeedDisplay(); this.updatePlayPauseIcon(); this.throttledPositionOnVideo();
         break;
       }
@@ -5511,11 +5646,18 @@ class MobileVideoController {
         else if (this.settings.autoplayMode === 'next' && this._isYouTubeHost()) {
           document.querySelector('.ytp-next-button, .player-controls-content button[aria-label*="Next"]')?.click();
         }
+        this._scheduleAudioSuspend();
         this.updateSpeedDisplay(); this.updatePlayPauseIcon();
         break;
       case 'play':
       case 'pause':
-        if (e.type === 'play') this._syncLateAudioFx(v);
+        if (e.type === 'play') {
+          if (this.audioNodes.has(v)) this._resumeAudioCtx();
+          this._syncLateAudioFx(v);
+          if (v.tagName === 'VIDEO') this._probeVideoFps(v);
+        } else {
+          this._scheduleAudioSuspend();
+        }
         this.updatePlayPauseIcon(); this.updateSpeedDisplay();
         if (e.type === 'pause' && this.visibleVideos.size > 1 && !this.isPageSwiping && !this.isGliding) {
           for (const ov of this.visibleVideos) {
@@ -5624,6 +5766,8 @@ class MobileVideoController {
       for (let i = 0; i < entries.length; i++) {
         const v = entries[i].target;
         if (!v.isConnected) { this.sizeObserver.unobserve(v); continue; }
+        const box = entries[i].borderBoxSize?.[0];
+        if (box && (box.inlineSize < 40 || box.blockSize < 40)) continue;
         if (v === this.activeVideo || !this.isVideoInViewport(v)) continue;
         this.visibleVideos.add(v); hit = true;
       }
@@ -5656,7 +5800,8 @@ class MobileVideoController {
       else this.evaluateActive();
       setTimeout(() => this.evaluateActive(), 80);
     }
-    const sc = SITES[location.hostname];
+    const rawH = (location.hostname || '').toLowerCase();
+    const sc = SITES[rawH] || SITES[rawH.replace(/^www\./, '')];
     const root = (sc?.observerRootSelector && document.querySelector(sc.observerRootSelector)) || document.body;
     this.mutationObserver = new MutationObserver(m => this.handleMutation(m));
     this.mutationObserver.observe(root || document.documentElement, { childList: true, subtree: true });
@@ -5819,6 +5964,24 @@ class MobileVideoController {
     this.throttledPositionOnVideo();
   }
 
+  onScrollEnd(ev = null) {
+    if (this.mode !== 'idle' || this.isPageSwiping) return;
+    if (ev?.target && ev.target !== document && ev.target !== window && ev.target !== this.currentScrollParent) return;
+    if (!this.isGliding && !this.needsSlideSettle) return;
+    if (this.isGliding) {
+      if (!this.activeVideo?.isConnected || !this.isVideoSettledInViewport(this.activeVideo)) return;
+      cancelAnimationFrame(this.timers.glideRaf);
+      this.timers.glideRaf = null;
+      this.isGliding = false;
+    }
+    this.evaluateActive();
+    if (this.activeVideo?.isConnected && !this.dragData?.isDragging) {
+      if (this.isVideoSettledInViewport(this.activeVideo)) this.needsSlideSettle = false;
+      this._inGlideEnd = true;
+      try { this.positionOnVideo(); } finally { this._inGlideEnd = false; }
+    }
+  }
+
   anyMenuOpen() {
     return [this.ui.speedMenu, this.ui.skipMenu, this.ui.settingsMenu].some(el => el && el.style.display === 'flex');
   }
@@ -5840,7 +6003,22 @@ class MobileVideoController {
     if (this.ui.wrap && this._uiOpacity !== op) { this._uiOpacity = op; this.ui.wrap.style.opacity = op; }
   }
 
-  showBackdrop() { this.syncOverlayRoot(); this.ui.backdrop.style.display = 'block'; }
+  syncBackdropCutout() {
+    const bd = this.ui.backdrop, p = this.ui.panel;
+    if (!bd || bd.style.display !== 'block') return;
+    if (!p || !p.isConnected) { bd.style.clipPath = ''; return; }
+    const pr = p.getBoundingClientRect(), br = bd.getBoundingClientRect();
+    if (pr.width <= 0 || pr.height <= 0 || br.width <= 0 || br.height <= 0) { bd.style.clipPath = ''; return; }
+    const l = Math.max(0, Math.round(pr.left - br.left));
+    const t = Math.max(0, Math.round(pr.top - br.top));
+    const r = Math.min(Math.round(br.width), Math.round(pr.right - br.left));
+    const b = Math.min(Math.round(br.height), Math.round(pr.bottom - br.top));
+    bd.style.clipPath = (l < r && t < b)
+      ? `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`
+      : '';
+  }
+
+  showBackdrop() { this.syncOverlayRoot(); this.ui.backdrop.style.display = 'block'; this.syncBackdropCutout(); }
   hideAllMenus() {
     [this.ui.speedMenu, this.ui.skipMenu, this.ui.settingsMenu].forEach(el => {
       if (!el) return;
@@ -5849,7 +6027,7 @@ class MobileVideoController {
       el.style.display = 'none';
     });
     this.ui.sleepCustomRow?.classList.remove('mvc-open');
-    if (this.ui.backdrop) this.ui.backdrop.style.display = 'none';
+    if (this.ui.backdrop) { this.ui.backdrop.style.display = 'none'; this.ui.backdrop.style.clipPath = ''; }
     clearInterval(this.timers.telemetry); this.timers.telemetry = null;
     this.showUI(true);
   }
@@ -5898,6 +6076,7 @@ class MobileVideoController {
     const top = this.clamp(above ? rect.top - h - 8 : rect.bottom + 8, minT, Math.max(minT, oy + vh - h - edge));
     menuEl.style.left = `${Math.round(left - cbX)}px`;
     menuEl.style.top = `${Math.round(top - cbY)}px`;
+    if (this.ui.backdrop?.style.display === 'block') this.syncBackdropCutout();
   }
 
   updatePlayPauseIcon() {
@@ -5912,18 +6091,20 @@ class MobileVideoController {
     if (!this.activeVideo || !this.ui.speedBtn) return;
     const txt = `${this.activeVideo.playbackRate.toFixed(2)}×`;
     if (txt === this._lastSpeedTxt) return;
-    if (txt.length !== this._lastSpeedTxt.length) this._panelMeasured = false;
+    const lenChanged = txt.length !== this._lastSpeedTxt.length;
+    if (lenChanged) this._panelMeasured = false;
     this._lastSpeedTxt = txt;
     if (this._speedBtnTxt) this._speedBtnTxt.data = txt;
     else this.ui.speedBtn.textContent = txt;
+    if (lenChanged && this.ui.backdrop?.style.display === 'block') this.syncBackdropCutout();
   }
 
   handlePlayPauseClick() {
     if (!this.activeVideo) return;
     if (this.activeVideo.tagName === 'VIDEO') this.setUserSelection(this.activeVideo);
     if (this.activeVideo.paused || this.activeVideo.ended) {
-      this._applyInitialSpeedIfNeeded(this.activeVideo);
       this.activeVideo.play().catch(() => {});
+      this._applyInitialSpeedIfNeeded(this.activeVideo);
     } else {
       if (this.settings.selfCorrect && !this.isTempSpeedBoost && !this._arb.isTemporaryOverride(this.activeVideo) && !this._arb.isSurrendered(this.activeVideo)) {
         if (this.settings.rememberSpeed !== false) { this._hasSavedRate = true; this.saveSetting('last_rate', this.activeVideo.playbackRate, true); }
@@ -6043,18 +6224,55 @@ class MobileVideoController {
     if (!src && !video.srcObject) return false;
     if (src && !src.startsWith('blob:') && !src.startsWith('data:') && !video.crossOrigin) {
       try {
-        const u = new URL(src, location.href);
+        const u = new URL(src, video.ownerDocument?.baseURI || location.href);
+        if (u.origin === 'null' || location.origin === 'null') return true;
         if (u.origin !== location.origin) return true;
         if ((u.protocol === 'http:' || u.protocol === 'https:') && typeof performance?.getEntriesByName === 'function') {
-          const entries = performance.getEntriesByName(u.href);
+          const entries = performance.getEntriesByName(u.href, 'resource');
           if (entries?.length) {
-            const e = entries[entries.length - 1];
-            if (e.duration > 0 && e.requestStart === 0 && e.responseStart === 0 && e.transferSize === 0 && e.decodedBodySize === 0) return true;
+            const e = entries.at(-1);
+            const opaque = ('responseStatus' in e)
+              ? (e.responseStatus === 0 && e.duration > 0 && e.transferSize === 0 && e.decodedBodySize === 0)
+              : (e.duration > 0 && e.requestStart === 0 && e.responseStart === 0 && e.transferSize === 0 && e.decodedBodySize === 0);
+            if (opaque) return true;
           }
         }
       } catch {}
     }
     return false;
+  }
+
+  _rampParam(param, val, now, tc = 0) {
+    if (!param) return;
+    try {
+      if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
+      else { param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); }
+      if (tc > 0 && this.sharedAudioCtx?.state === 'running') param.setTargetAtTime(val, now, tc);
+      else param.setValueAtTime(val, now);
+    } catch {}
+  }
+
+  _resumeAudioCtx() {
+    this.clr('audioSuspend');
+    const ctx = this.sharedAudioCtx;
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') {
+      ctx.resume?.().catch(() => {});
+    }
+  }
+
+  _scheduleAudioSuspend() {
+    const ctx = this.sharedAudioCtx;
+    if (!ctx || ctx.state !== 'running') return;
+    this.clr('audioSuspend');
+    this.timers.audioSuspend = setTimeout(() => {
+      this.timers.audioSuspend = null;
+      const c = this.sharedAudioCtx;
+      if (!c || c.state !== 'running') return;
+      for (const m of this._getTrackedMedia()) {
+        if (m.isConnected && !m.paused && !m.ended && this.audioNodes.get(m)) return;
+      }
+      c.suspend?.().catch(() => {});
+    }, 15000);
   }
 
   _syncAudioRouting(video) {
@@ -6106,7 +6324,7 @@ class MobileVideoController {
       const nd = this.audioNodes.get(video);
       const ok = Boolean(nd);
       if (ok) {
-        if (this.sharedAudioCtx?.state === 'suspended') this.sharedAudioCtx.resume().catch(() => {});
+        this._resumeAudioCtx();
         this._syncAudioRouting(video);
       }
       return ok;
@@ -6116,8 +6334,11 @@ class MobileVideoController {
     if (this._isCorsBlocked(video)) return false;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!this.sharedAudioCtx) this.sharedAudioCtx = new AC();
-      if (this.sharedAudioCtx.state === 'suspended') this.sharedAudioCtx.resume().catch(() => {});
+      if (!this.sharedAudioCtx) {
+        try { this.sharedAudioCtx = new AC({ latencyHint: 'playback' }); }
+        catch { this.sharedAudioCtx = new AC(); }
+      }
+      this._resumeAudioCtx();
       const now = this.sharedAudioCtx.currentTime;
       const source = this.sharedAudioCtx.createMediaElementSource(video);
       const hp = this.sharedAudioCtx.createBiquadFilter();
@@ -6156,9 +6377,9 @@ class MobileVideoController {
         night: { hp: 80, bass: -2, vocal: 2 },
         bass: { hp: 28, bass: 6.5, vocal: 0 }
       }[p];
-      nd.hp.frequency.setTargetAtTime(cfg.hp, now, 0.02);
-      if (nd.bass) nd.bass.gain.setTargetAtTime(cfg.bass, now, 0.02);
-      nd.vocal.gain.setTargetAtTime(cfg.vocal, now, 0.02);
+      this._rampParam(nd.hp.frequency, cfg.hp, now, 0.02);
+      if (nd.bass) this._rampParam(nd.bass.gain, cfg.bass, now, 0.02);
+      this._rampParam(nd.vocal.gain, cfg.vocal, now, 0.02);
       if (p === 'off') this._syncAudioRouting(video);
       this._applyAudioLevel(this.settings.volume);
     }
@@ -6308,36 +6529,6 @@ class MobileVideoController {
     }, ms);
   }
 
-  showSpeedToast(rate, updatePos = true) {
-    if (!this.ui.speedToast) return;
-    if (updatePos) {
-      this.clr('speedToast');
-      this.syncOverlayRoot();
-      Object.assign(this.ui.speedToast.style, this._getSpeedToastPos());
-    } else if (!this._speedToastVis) {
-      this.clr('speedToast');
-    }
-    const txt = `${rate.toFixed(2)}×`;
-    if (txt !== this._lastSpeedToastTxt) {
-      this._lastSpeedToastTxt = txt;
-      if (this._speedToastTxt) this._speedToastTxt.data = txt;
-      else this.ui.speedToast.textContent = txt;
-    }
-    if (!this._speedToastVis) {
-      this._speedToastVis = true;
-      this.ui.speedToast.classList.add('mvc-toast-on');
-    }
-  }
-
-  hideSpeedToast() {
-    this.clr('speedToast');
-    this.timers.speedToast = setTimeout(() => {
-      this._speedToastVis = false;
-      if (this.ui.speedToast) this.ui.speedToast.classList.remove('mvc-toast-on');
-      this._lastSpeedToastTxt = '';
-    }, C.SPEED_TOAST_FADE);
-  }
-
   showAndMeasure(el) {
     if (el.style.display === 'flex') {
       const r = el.getBoundingClientRect();
@@ -6353,6 +6544,7 @@ class MobileVideoController {
   injectStyles() {
     const existing = document.getElementById('mvc-styles');
     if (existing?.sheet) return;
+    if (this._sharedSheet && document.adoptedStyleSheets?.includes(this._sharedSheet)) return;
     if (!existing) {
       const target = document.head || document.documentElement;
       if (target) {
@@ -6363,61 +6555,103 @@ class MobileVideoController {
         s.textContent = this._getStyles();
         target.appendChild(s);
         if (s.sheet) return;
+        try { s.remove(); } catch {}
       }
     }
     this._adoptSheet(document);
   }
 
+  _refreshStyles(remeasure = false) {
+    const css = this._getStyles();
+    if (this._sharedSheet && typeof this._sharedSheet.replaceSync === 'function') {
+      try { this._sharedSheet.replaceSync(css); } catch {}
+    }
+    const docStyle = document.getElementById('mvc-styles');
+    if (docStyle) docStyle.textContent = css;
+    const fsRoot = this._fsLayer?.getRootNode?.();
+    if (fsRoot && fsRoot !== document) {
+      const fsStyle = fsRoot.querySelector?.('#mvc-styles');
+      if (fsStyle) fsStyle.textContent = css;
+    }
+    const wrapRoot = this.ui?.wrap?.getRootNode?.();
+    if (wrapRoot && wrapRoot !== document && wrapRoot !== fsRoot) {
+      const wStyle = wrapRoot.querySelector?.('#mvc-styles');
+      if (wStyle) wStyle.textContent = css;
+    }
+    if (this.isUIBuilt) {
+      this.injectStyles();
+      if (this._fsLayer?.isConnected) this.ensureContainerStyles(this._fsLayer);
+      if (this.ui?.wrap?.isConnected) this.ensureContainerStyles(this.ui.wrap);
+      if (remeasure) {
+        this._panelMeasured = false;
+        if (this.activeVideo) this.positionOnVideo();
+      }
+    }
+  }
+
   _getStyles() {
     const z = C.MAX_Z, M = '.mvc-menu.mvc-menu', P = '.mvc-ui-wrap .mvc-panel';
-    return `.mvc-ui-wrap,.mvc-menu,.mvc-toast,.mvc-speed-toast{--mvc-accent:#38bdf8;--mvc-accent-hi:#bae6fd;--mvc-accent-deep:#0284c7;--mvc-cta-fg:#fff;--mvc-accent-subtle:rgba(56,189,248,.26);--mvc-accent-border:rgba(186,230,253,.74);--mvc-mint:#30d158;--mvc-text:#ffffff;--mvc-muted:rgba(241,245,249,.80);--mvc-solid-fill:linear-gradient(180deg,#ffffff 0%,#e0f2fe 100%);--mvc-solid-bd:#ffffff;--mvc-text-on-solid:#0f172a;--mvc-r-pill:999px;--mvc-r-pbtn:999px;--mvc-r-menu:25px;--mvc-r-speed:23px;--mvc-r-card:17px;--mvc-r-ctrl:999px;--mvc-r-item:13px;--mvc-r-track:999px;--mvc-r-seg:999px;--mvc-btn-w:35px;--mvc-btn-h:31px;--mvc-spd-minw:52px;--mvc-spd-fs:12.5px;--mvc-panel-gap:3.5px;--mvc-panel-pad:4.5px 5.5px;--mvc-panel-bg:radial-gradient(115% 75% at 18% -30%,rgba(255,255,255,.22) 0%,rgba(255,255,255,.02) 48%,rgba(8,14,26,.14) 100%),radial-gradient(85% 55% at 84% 130%,rgba(224,242,254,.16) 0%,transparent 58%);--mvc-panel-rim:0 none;--mvc-toast-rim:.5px solid rgba(255,255,255,.48);--mvc-rim-op:1;--mvc-rim-grad:radial-gradient(50% 120% at 8% 10%,rgba(255,255,255,.86) 0%,rgba(224,242,254,.34) 44%,rgba(255,255,255,.08) 76%),radial-gradient(50% 120% at 92% 90%,rgba(255,255,255,.78) 0%,rgba(186,230,253,.32) 44%,rgba(255,255,255,.06) 76%);--mvc-panel-sh:0 10px 26px -5px rgba(0,0,0,.38),0 2px 6px -1px rgba(0,0,0,.22),0 0 0 .5px rgba(8,14,26,.22),inset 0 1.2px 1.6px -0.4px rgba(255,255,255,.64),inset 0 -1.8px 3px -1.2px rgba(186,230,253,.42),inset 2.5px 0 3.5px -2px rgba(255,255,255,.32),inset -2.5px 0 3.5px -2px rgba(224,242,254,.28);--mvc-btn-bg:radial-gradient(100% 80% at 50% -18%,rgba(255,255,255,.20) 0%,rgba(255,255,255,.01) 56%,rgba(8,15,28,.12) 100%);--mvc-btn-bd:rgba(255,255,255,.32);--mvc-btn-sh:0 0 0 .5px rgba(6,12,24,.18),inset 0 1px .5px rgba(255,255,255,.74),inset 0 -.8px 1px rgba(186,230,253,.22);--mvc-btn-hover-bg:radial-gradient(110% 90% at 50% -10%,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 68%,rgba(8,15,28,.12) 100%);--mvc-btn-hover-bd:rgba(255,255,255,.68);--mvc-play-bg:radial-gradient(105% 85% at 50% -12%,rgba(255,255,255,.26) 0%,rgba(255,255,255,.02) 60%,rgba(8,15,28,.11) 100%);--mvc-play-bd:rgba(255,255,255,.42);--mvc-spd-bg:radial-gradient(110% 90% at 50% -15%,rgba(186,230,253,.34) 0%,rgba(56,189,248,.12) 55%,rgba(12,74,110,.20) 100%);--mvc-spd-bd:rgba(186,230,253,.62);--mvc-spd-sh:0 0 0 .5px rgba(6,12,24,.22),inset 0 1.1px .5px rgba(255,255,255,.88),inset 0 -1px 1.1px rgba(125,211,252,.44);--mvc-spd-fg:#ffffff;--mvc-rw:#ffffff;--mvc-fw:#ffffff;--mvc-icon-sh:drop-shadow(0 1px 1.6px rgba(6,12,24,.86));--mvc-txt-sh:0 0 1.6px rgba(6,12,24,.95),0 1px 2.4px rgba(6,12,24,.75);--mvc-menu-bg:radial-gradient(120% 60% at 20% -10%,rgba(255,255,255,.26) 0%,transparent 60%),linear-gradient(168deg,rgba(16,26,42,.78) 0%,rgba(10,16,28,.84) 100%);--mvc-menu-bd:.5px solid rgba(255,255,255,.56);--mvc-menu-sh:0 0 0 .75px rgba(6,12,24,.32),0 20px 46px -8px rgba(0,0,0,.44),inset 0 1.4px .7px rgba(255,255,255,.82),inset 0 -1px 1.4px rgba(186,230,253,.24);--mvc-speed-bg:radial-gradient(120% 60% at 20% -10%,rgba(255,255,255,.24) 0%,transparent 60%),linear-gradient(168deg,rgba(16,26,42,.76) 0%,rgba(10,16,28,.82) 100%);--mvc-speed-bd:.5px solid rgba(255,255,255,.56);--mvc-card-bg:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.04) 100%);--mvc-card-bd:rgba(255,255,255,.22);--mvc-well-bg:rgba(6,12,24,.34);--mvc-well-bd:rgba(255,255,255,.18);--mvc-ctrl-bg:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.06) 100%);--mvc-ctrl-hover:rgba(255,255,255,.24);--mvc-ctrl-bd:rgba(255,255,255,.26);--mvc-tab-active-bg:linear-gradient(180deg,rgba(255,255,255,.32) 0%,rgba(56,189,248,.26) 100%);--mvc-tab-active-fg:#fff;--mvc-inp-bg:rgba(6,12,24,.40);--mvc-opt-bg:#101a2a;--mvc-opt-fg:#f8fafc;--mvc-track-bg:rgba(255,255,255,.26);--mvc-thumb-bg:#fff;--mvc-sw-off:rgba(15,23,42,.42);--mvc-toast-bg:radial-gradient(120% 100% at 50% -10%,rgba(255,255,255,.30) 0%,rgba(12,20,34,.58) 100%);--mvc-hud-bg:linear-gradient(165deg,rgba(255,255,255,.26) 0%,rgba(14,26,44,.50) 52%,rgba(8,14,26,.62) 100%);--mvc-hud-fg:#f0f9ff;--mvc-danger-fg:#fecdd3;--mvc-danger-bg:rgba(244,63,94,.20);--mvc-danger-bd:rgba(253,164,175,.38);--mvc-skip-rw-bg:radial-gradient(110% 90% at 20% 0%,rgba(255,228,230,.24) 0%,transparent 60%),linear-gradient(170deg,rgba(44,24,34,.78) 0%,rgba(18,12,18,.84) 100%);--mvc-skip-fw-bg:radial-gradient(110% 90% at 20% 0%,rgba(186,230,253,.26) 0%,transparent 60%),linear-gradient(170deg,rgba(16,38,52,.78) 0%,rgba(10,20,30,.84) 100%);--mvc-skip-rw-fg:#ffe4e6;--mvc-skip-fw-fg:#e0f2fe;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,sans-serif;box-sizing:border-box;direction:ltr;text-transform:none;letter-spacing:-.01em;font-style:normal;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+    return `.mvc-ui-wrap,.mvc-menu,.mvc-toast{--mvc-scheme:dark;--mvc-accent:#38bdf8;--mvc-accent-hi:#bae6fd;--mvc-accent-deep:#0284c7;--mvc-cta-fg:#fff;--mvc-accent-subtle:rgba(56,189,248,.26);--mvc-accent-border:rgba(186,230,253,.74);--mvc-mint:#30d158;--mvc-text:#ffffff;--mvc-muted:rgba(241,245,249,.80);--mvc-solid-fill:linear-gradient(180deg,#ffffff 0%,#e0f2fe 100%);--mvc-solid-bd:#ffffff;--mvc-text-on-solid:#0f172a;--mvc-r-pill:999px;--mvc-r-pbtn:999px;--mvc-r-menu:25px;--mvc-r-speed:23px;--mvc-r-card:17px;--mvc-r-ctrl:999px;--mvc-r-item:13px;--mvc-r-track:999px;--mvc-r-seg:999px;--mvc-btn-w:35px;--mvc-btn-h:31px;--mvc-spd-minw:52px;--mvc-spd-fs:12.5px;--mvc-panel-gap:3.5px;--mvc-panel-pad:4.5px 5.5px;--mvc-panel-bg:radial-gradient(115% 75% at 18% -30%,rgba(255,255,255,.22) 0%,rgba(255,255,255,.02) 48%,rgba(8,14,26,.14) 100%),radial-gradient(85% 55% at 84% 130%,rgba(224,242,254,.16) 0%,transparent 58%);--mvc-panel-rim:0 none;--mvc-toast-rim:.5px solid rgba(255,255,255,.48);--mvc-rim-op:1;--mvc-rim-grad:radial-gradient(50% 120% at 8% 10%,rgba(255,255,255,.86) 0%,rgba(224,242,254,.34) 44%,rgba(255,255,255,.08) 76%),radial-gradient(50% 120% at 92% 90%,rgba(255,255,255,.78) 0%,rgba(186,230,253,.32) 44%,rgba(255,255,255,.06) 76%);--mvc-panel-sh:0 10px 26px -5px rgba(0,0,0,.38),0 2px 6px -1px rgba(0,0,0,.22),0 0 0 .5px rgba(8,14,26,.22),inset 0 1.2px 1.6px -0.4px rgba(255,255,255,.64),inset 0 -1.8px 3px -1.2px rgba(186,230,253,.42),inset 2.5px 0 3.5px -2px rgba(255,255,255,.32),inset -2.5px 0 3.5px -2px rgba(224,242,254,.28);--mvc-btn-bg:radial-gradient(100% 80% at 50% -18%,rgba(255,255,255,.20) 0%,rgba(255,255,255,.01) 56%,rgba(8,15,28,.12) 100%);--mvc-btn-bd:rgba(255,255,255,.32);--mvc-btn-sh:0 0 0 .5px rgba(6,12,24,.18),inset 0 1px .5px rgba(255,255,255,.74),inset 0 -.8px 1px rgba(186,230,253,.22);--mvc-btn-hover-bg:radial-gradient(110% 90% at 50% -10%,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 68%,rgba(8,15,28,.12) 100%);--mvc-btn-hover-bd:rgba(255,255,255,.68);--mvc-play-bg:radial-gradient(105% 85% at 50% -12%,rgba(255,255,255,.26) 0%,rgba(255,255,255,.02) 60%,rgba(8,15,28,.11) 100%);--mvc-play-bd:rgba(255,255,255,.42);--mvc-spd-bg:radial-gradient(110% 90% at 50% -15%,rgba(186,230,253,.34) 0%,rgba(56,189,248,.12) 55%,rgba(12,74,110,.20) 100%);--mvc-spd-bd:rgba(186,230,253,.62);--mvc-spd-sh:0 0 0 .5px rgba(6,12,24,.22),inset 0 1.1px .5px rgba(255,255,255,.88),inset 0 -1px 1.1px rgba(125,211,252,.44);--mvc-spd-fg:#ffffff;--mvc-rw:#ffffff;--mvc-fw:#ffffff;--mvc-icon-sh:drop-shadow(0 1px 1.6px rgba(6,12,24,.86));--mvc-txt-sh:0 0 1.6px rgba(6,12,24,.95),0 1px 2.4px rgba(6,12,24,.75);--mvc-menu-bg:radial-gradient(120% 60% at 20% -10%,rgba(255,255,255,.26) 0%,transparent 60%),linear-gradient(168deg,rgba(16,26,42,.78) 0%,rgba(10,16,28,.84) 100%);--mvc-menu-bd:.5px solid rgba(255,255,255,.56);--mvc-menu-sh:0 0 0 .75px rgba(6,12,24,.32),0 20px 46px -8px rgba(0,0,0,.44),inset 0 1.4px .7px rgba(255,255,255,.82),inset 0 -1px 1.4px rgba(186,230,253,.24);--mvc-speed-bg:radial-gradient(120% 60% at 20% -10%,rgba(255,255,255,.24) 0%,transparent 60%),linear-gradient(168deg,rgba(16,26,42,.76) 0%,rgba(10,16,28,.82) 100%);--mvc-speed-bd:.5px solid rgba(255,255,255,.56);--mvc-card-bg:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.04) 100%);--mvc-card-bd:rgba(255,255,255,.22);--mvc-well-bg:rgba(6,12,24,.34);--mvc-well-bd:rgba(255,255,255,.18);--mvc-ctrl-bg:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.06) 100%);--mvc-ctrl-hover:rgba(255,255,255,.24);--mvc-ctrl-bd:rgba(255,255,255,.26);--mvc-tab-active-bg:linear-gradient(180deg,rgba(255,255,255,.32) 0%,rgba(56,189,248,.26) 100%);--mvc-tab-active-fg:#fff;--mvc-inp-bg:rgba(6,12,24,.40);--mvc-opt-bg:#101a2a;--mvc-opt-fg:#f8fafc;--mvc-track-bg:rgba(255,255,255,.26);--mvc-thumb-bg:#fff;--mvc-sw-off:rgba(15,23,42,.42);--mvc-toast-bg:radial-gradient(120% 100% at 50% -10%,rgba(255,255,255,.30) 0%,rgba(12,20,34,.58) 100%);--mvc-danger-fg:#fecdd3;--mvc-danger-bg:rgba(244,63,94,.20);--mvc-danger-bd:rgba(253,164,175,.38);--mvc-skip-rw-bg:radial-gradient(110% 90% at 20% 0%,rgba(255,228,230,.24) 0%,transparent 60%),linear-gradient(170deg,rgba(44,24,34,.78) 0%,rgba(18,12,18,.84) 100%);--mvc-skip-fw-bg:radial-gradient(110% 90% at 20% 0%,rgba(186,230,253,.26) 0%,transparent 60%),linear-gradient(170deg,rgba(16,38,52,.78) 0%,rgba(10,20,30,.84) 100%);--mvc-skip-rw-fg:#ffe4e6;--mvc-skip-fw-fg:#e0f2fe;--mvc-fine-sm-bg:linear-gradient(180deg,rgba(56,189,248,.26) 0%,rgba(14,116,144,.18) 100%);--mvc-fine-sm-hover:rgba(56,189,248,.36);--mvc-fine-sm-bd:rgba(125,211,252,.52);--mvc-fine-sm-fg:#e0f2fe;--mvc-fine-lg-bg:linear-gradient(180deg,rgba(251,191,36,.26) 0%,rgba(180,83,9,.18) 100%);--mvc-fine-lg-hover:rgba(251,191,36,.36);--mvc-fine-lg-bd:rgba(253,230,138,.52);--mvc-fine-lg-fg:#fef3c7;color-scheme:var(--mvc-scheme,dark);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-sizing:border-box;direction:ltr;text-transform:none;letter-spacing:-.01em;font-style:normal;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.mvc-ui-wrap svg,.mvc-menu svg{flex-shrink:0}.mvc-ui-wrap svg,.mvc-ui-wrap svg *,.mvc-menu svg,.mvc-menu svg *{pointer-events:none!important}
 div.mvc-fs-layer.mvc-fs-layer{position:fixed!important;inset:0!important;z-index:${z - 4}!important;pointer-events:none!important;background:transparent!important;margin:0!important;padding:0!important;border:0!important}
-.mvc-panel,.mvc-btn,.mvc-fine-btn,.mvc-speed-item,.mvc-custom-speed-btn,.mvc-skip-btn{user-select:none;-webkit-user-select:none}
-.mvc-btn-speed,.mvc-fine-btn,.mvc-speed-item,.mvc-skip-btn,.mvc-speed-toast,.mvc-tele-badge,.mvc-settings-value,.mvc-boost-pill,.mvc-step-inp{font-variant-numeric:tabular-nums}
+.mvc-panel,.mvc-btn,.mvc-fine-btn,.mvc-speed-toggle,.mvc-speed-item,.mvc-custom-speed-btn,.mvc-skip-btn{user-select:none;-webkit-user-select:none}
+.mvc-btn-speed,.mvc-fine-btn,.mvc-speed-item,.mvc-custom-inp,.mvc-skip-btn,.mvc-tele-badge,.mvc-settings-value,.mvc-boost-pill,.mvc-step-inp{font-variant-numeric:tabular-nums}
 .mvc-ui-wrap :focus-visible,${M} :focus-visible{outline:2px solid var(--mvc-accent-hi)!important;outline-offset:2px}
 .mvc-ui-wrap{position:absolute;left:0;top:0;z-index:${z - 2};contain:layout style;display:none;opacity:0;pointer-events:auto!important;transition:opacity .32s cubic-bezier(.22,1,.36,1)}
 .mvc-ui-wrap.mvc-active-gpu{will-change:transform}
 .mvc-ui-wrap.mvc-audio-dock{position:fixed!important;left:0!important;top:0!important}
 ${P}{position:relative;overflow:hidden;display:flex;align-items:center;gap:var(--mvc-panel-gap);padding:var(--mvc-panel-pad);width:fit-content;box-sizing:border-box;border-radius:var(--mvc-r-pill);color:var(--mvc-text);cursor:grab;background:var(--mvc-panel-bg);border:var(--mvc-panel-rim);box-shadow:var(--mvc-panel-sh);touch-action:none!important;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;pointer-events:auto!important;transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease,border-color .18s ease}
 ${P}::before{content:"";contain:strict;position:absolute;inset:0;border-radius:inherit;padding:1px;opacity:var(--mvc-rim-op,1);background:var(--mvc-rim-grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;pointer-events:none}
-${P}.mvc-sliding{overflow:visible;box-shadow:0 0 0 .5px rgba(255,255,255,.45),0 4px 10px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.54)!important}${P}.mvc-sliding::before{display:none!important}${P}.mvc-sliding,${P}.mvc-sliding button.mvc-btn{transition:none!important}${P}.mvc-sliding button.mvc-btn{box-shadow:none!important}${P}.mvc-sliding button.mvc-btn svg{filter:none!important}${P}.mvc-sliding button.mvc-btn-speed{contain:strict}
 ${P}.mvc-dragging{cursor:grabbing;transform:scale(1.04);border-color:rgba(255,255,255,.72);box-shadow:0 18px 42px rgba(0,0,0,.46),0 2px 8px rgba(0,0,0,.28),inset 0 1.2px .8px rgba(255,255,255,.88)}
-${P} button.mvc-btn{position:relative;appearance:none;-webkit-appearance:none;margin:0;padding:0;width:var(--mvc-btn-w);height:var(--mvc-btn-h);min-width:0;min-height:0;max-width:none;max-height:none;border-radius:var(--mvc-r-pbtn);border:.5px solid var(--mvc-btn-bd);background:var(--mvc-btn-bg);box-shadow:var(--mvc-btn-sh);color:var(--mvc-text);font-family:inherit;font-size:15px;font-weight:600;line-height:1;text-transform:none;letter-spacing:-.01em;font-style:normal;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;pointer-events:auto!important;touch-action:none!important;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform .12s cubic-bezier(.22,1,.36,1),background .14s ease,border-color .14s ease,filter .14s ease}
+${P} button.mvc-btn{position:relative;appearance:none;margin:0;padding:0;width:var(--mvc-btn-w);height:var(--mvc-btn-h);min-width:0;min-height:0;max-width:none;max-height:none;border-radius:var(--mvc-r-pbtn);border:.5px solid var(--mvc-btn-bd);background:var(--mvc-btn-bg);box-shadow:var(--mvc-btn-sh);color:var(--mvc-text);font-family:inherit;font-size:15px;font-weight:600;line-height:1;text-transform:none;letter-spacing:-.01em;font-style:normal;display:flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;pointer-events:auto!important;touch-action:none!important;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform .12s cubic-bezier(.22,1,.36,1),background .14s ease,border-color .14s ease,filter .14s ease}
 ${P} button.mvc-btn svg{filter:var(--mvc-icon-sh)}
 ${P} button.mvc-btn svg.mvc-ico-play{transform:translateX(1px)}
 @media(hover:hover){${P}:not(.mvc-dragging) button.mvc-btn:not(.mvc-btn-speed):hover{border-color:var(--mvc-btn-hover-bd);background:var(--mvc-btn-hover-bg)}${P}:not(.mvc-dragging) button.mvc-btn-speed:hover{filter:brightness(1.10)}}
 ${P}:not(.mvc-dragging) button.mvc-btn.mvc-pressed,${P}:not(.mvc-dragging) button.mvc-btn:not(.mvc-btn-speed):active{transform:scale(.88);background:linear-gradient(180deg,rgba(255,255,255,.36) 0%,rgba(255,255,255,.16) 100%);border-color:rgba(255,255,255,.58)}
 ${P} button.mvc-btn.mvc-hold-pulse{transform:scale(1.09)!important;border-color:rgba(255,255,255,.82)!important;background:rgba(255,255,255,.28)!important}
 ${P} button.mvc-btn-playpause{background:var(--mvc-play-bg);border-color:var(--mvc-play-bd)}
-${P} button.mvc-btn-speed{contain:layout style;width:auto;min-width:var(--mvc-spd-minw);padding:0 10px;border-radius:var(--mvc-r-pbtn);cursor:ns-resize;font-size:var(--mvc-spd-fs);font-weight:700;letter-spacing:-.015em;color:var(--mvc-spd-fg);background:var(--mvc-spd-bg);border-color:var(--mvc-spd-bd);box-shadow:var(--mvc-spd-sh);text-shadow:var(--mvc-txt-sh)}
+${P} button.mvc-btn-speed{contain:layout style;width:auto;min-width:var(--mvc-spd-minw);padding:0 10px;border-radius:var(--mvc-r-pbtn);cursor:pointer;font-size:var(--mvc-spd-fs);font-weight:700;letter-spacing:-.015em;color:var(--mvc-spd-fg);background:var(--mvc-spd-bg);border-color:var(--mvc-spd-bd);box-shadow:var(--mvc-spd-sh);text-shadow:var(--mvc-txt-sh)}
 ${P} button.mvc-btn-rewind{color:var(--mvc-rw)}${P} button.mvc-btn-forward{color:var(--mvc-fw)}${P} button.mvc-btn-settings{color:var(--mvc-text)}
 .mvc-status-led{position:absolute;top:4.5px;right:5px;width:5.5px;height:5.5px;border-radius:999px;background:var(--mvc-accent);box-shadow:0 0 6px var(--mvc-accent),0 0 0 1px rgba(15,23,42,.45);opacity:0;transform:scale(.4);pointer-events:none;transition:opacity .2s ease,transform .2s cubic-bezier(.22,1,.36,1)}
 .mvc-status-led.mvc-led-on{opacity:1;transform:scale(1)}
-.mvc-backdrop{display:none;position:fixed;inset:0;z-index:${z - 3};background:transparent;pointer-events:auto;touch-action:none}
-${M}{display:none;flex-direction:column;position:fixed;z-index:${z - 1};contain:layout style;min-width:60px;max-height:82vh;overflow-y:auto;overscroll-behavior:contain;background:var(--mvc-menu-bg);border-radius:var(--mvc-r-menu);border:var(--mvc-menu-bd);box-shadow:var(--mvc-menu-sh);pointer-events:auto;touch-action:pan-y;-webkit-tap-highlight-color:transparent;padding:9px;color:var(--mvc-text)}
-${M} button,${M} input,${M} select{font-family:inherit;box-sizing:border-box;margin:0;min-width:0;min-height:0;max-width:none;max-height:none;text-transform:none;letter-spacing:-.01em;font-style:normal}
-${M} input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+.mvc-backdrop{display:none;position:fixed;inset:0;z-index:${z - 3};background:transparent;pointer-events:auto;touch-action:none;overscroll-behavior:none}
+${M}{display:none;flex-direction:column;position:fixed;z-index:${z - 1};contain:layout style;min-width:60px;max-height:82vh;max-height:82dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent;background:var(--mvc-menu-bg);border-radius:var(--mvc-r-menu);border:var(--mvc-menu-bd);box-shadow:var(--mvc-menu-sh);pointer-events:auto;touch-action:pan-y;-webkit-tap-highlight-color:transparent;padding:9px;color:var(--mvc-text)}
+${M} :is(button,input,select){font-family:inherit;box-sizing:border-box;margin:0;min-width:0;min-height:0;max-width:none;max-height:none;text-transform:none;letter-spacing:-.01em;font-style:normal}
+${M} input[type="number"]{appearance:textfield}
 ${M} input[type="number"]::-webkit-outer-spin-button,${M} input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 ${M} input::placeholder{color:var(--mvc-muted)}
-${M} button{appearance:none;-webkit-appearance:none;cursor:pointer}
-.mvc-menu.mvc-speed-list{width:222px;padding:8.5px;gap:6px;border-radius:var(--mvc-r-speed);touch-action:manipulation;overflow-y:auto;background:var(--mvc-speed-bg);border:var(--mvc-speed-bd)}
+${M} button{appearance:none;cursor:pointer}
+.mvc-menu.mvc-speed-list{width:min(252px,calc(100vw - 24px));padding:8.5px;gap:6px;border-radius:var(--mvc-r-speed);touch-action:pan-y;overflow-y:auto;background:var(--mvc-speed-bg);border:var(--mvc-speed-bd)}
 .mvc-menu.mvc-speed-list.mvc-opened-above{flex-direction:column-reverse}
-.mvc-speed-fine-row{display:flex;gap:5px;padding-bottom:6px;border-bottom:.5px solid var(--mvc-well-bd)}
+.mvc-menu.mvc-speed-list.mvc-speed-compact{padding:6px 6.5px;gap:0;border-radius:var(--mvc-r-pill);overflow:hidden}
+.mvc-speed-fine-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 28px;gap:4px;align-items:stretch;padding-bottom:6px;border-bottom:.5px solid var(--mvc-well-bd)}
 .mvc-speed-list.mvc-opened-above .mvc-speed-fine-row{padding-bottom:0;padding-top:6px;border-bottom:none;border-top:.5px solid var(--mvc-well-bd)}
-.mvc-fine-btn,.mvc-speed-item,.mvc-custom-speed-btn,.mvc-skip-btn{font-weight:650;line-height:1;touch-action:manipulation}
-${M} button.mvc-fine-btn{flex:1;padding:7px 4px;border-radius:var(--mvc-r-ctrl);font-size:12px;color:var(--mvc-text);background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);box-shadow:0 1px 2.5px rgba(0,0,0,.16),inset 0 1px .4px rgba(255,255,255,.32);transition:transform .1s ease,background .14s ease}
-${M} button.mvc-fine-btn.mvc-opt-active{color:var(--mvc-text-on-solid);font-weight:750;text-shadow:none;background:var(--mvc-solid-fill);border-color:var(--mvc-solid-bd);box-shadow:0 2px 8px rgba(0,0,0,.22)}
-${M} button.mvc-fine-btn:active{transform:scale(.93);background:var(--mvc-ctrl-hover)}
+.mvc-speed-list.mvc-speed-compact .mvc-speed-fine-row{padding-top:0;padding-bottom:0;border-top:none;border-bottom:none}
+.mvc-speed-list.mvc-speed-compact .mvc-speed-rows,.mvc-speed-list.mvc-speed-compact .mvc-custom-speed-row{display:none}
+.mvc-fine-btn,.mvc-speed-toggle,.mvc-speed-item,.mvc-custom-speed-btn,.mvc-skip-btn{font-weight:650;line-height:1;touch-action:manipulation}
+${M} button.mvc-fine-btn{width:100%;padding:7px 2px;border-radius:var(--mvc-r-ctrl);font-size:11.5px;white-space:nowrap;color:var(--mvc-text);background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);box-shadow:0 1px 2.5px rgba(0,0,0,.16),inset 0 1px .4px rgba(255,255,255,.32);transition:transform .1s ease,background .14s ease,filter .14s ease}
+${M} button.mvc-fine-btn.mvc-fine-sm{color:var(--mvc-fine-sm-fg);background:var(--mvc-fine-sm-bg);border-color:var(--mvc-fine-sm-bd)}
+${M} button.mvc-fine-btn.mvc-fine-lg{color:var(--mvc-fine-lg-fg);background:var(--mvc-fine-lg-bg);border-color:var(--mvc-fine-lg-bd)}
+@media(hover:hover){${M} button.mvc-fine-btn.mvc-fine-sm:hover{background:var(--mvc-fine-sm-hover)}${M} button.mvc-fine-btn.mvc-fine-lg:hover{background:var(--mvc-fine-lg-hover)}${M} button.mvc-speed-toggle:hover{background:var(--mvc-ctrl-hover);color:var(--mvc-text)}}
+${M} button.mvc-fine-btn:active,${M} button.mvc-speed-toggle:active{transform:scale(.93)}
+${M} button.mvc-fine-btn.mvc-fine-sm:active{background:var(--mvc-fine-sm-hover)}
+${M} button.mvc-fine-btn.mvc-fine-lg:active{background:var(--mvc-fine-lg-hover)}
+${M} button.mvc-speed-toggle{width:28px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:var(--mvc-r-ctrl);color:var(--mvc-muted);background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);box-shadow:0 1px 2.5px rgba(0,0,0,.16),inset 0 1px .4px rgba(255,255,255,.28);transition:transform .1s ease,background .14s ease,color .14s ease}
+${M} button.mvc-speed-toggle svg{transition:transform .18s cubic-bezier(.22,1,.36,1)}
+.mvc-speed-list:not(.mvc-speed-compact):not(.mvc-opened-above) .mvc-speed-toggle svg,.mvc-speed-list.mvc-speed-compact.mvc-opened-above .mvc-speed-toggle svg{transform:rotate(180deg)}
 .mvc-speed-rows{display:flex;flex-direction:column;gap:5px}
 .mvc-speed-list.mvc-opened-above .mvc-speed-rows{flex-direction:column-reverse}
-.mvc-speed-row{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-${M} button.mvc-speed-item{padding:8.5px 4px;border-radius:var(--mvc-r-item);font-size:13px;color:var(--mvc-text);background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px .4px rgba(255,255,255,.28);transition:transform .1s ease,background .14s ease,color .14s ease}
+.mvc-speed-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+${M} button.mvc-speed-item{padding:8.5px 4px;border-radius:var(--mvc-r-item);font-size:13px;white-space:nowrap;color:var(--mvc-text);background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);box-shadow:0 1px 2px rgba(0,0,0,.14),inset 0 1px .4px rgba(255,255,255,.28);transition:transform .1s ease,background .14s ease,color .14s ease}
 @media(hover:hover){${M} button.mvc-speed-item:not(.mvc-opt-active):hover{background:var(--mvc-ctrl-hover)}}
 ${M} button.mvc-speed-item.mvc-opt-active{color:var(--mvc-text-on-solid);font-weight:750;text-shadow:none;background:var(--mvc-solid-fill);border-color:var(--mvc-solid-bd);box-shadow:0 3px 10px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.8)}
 ${M} button.mvc-speed-item:active{transform:scale(.94)}
-.mvc-custom-speed-row{display:flex;gap:5px;padding-top:1px}
+.mvc-custom-speed-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;align-items:stretch;padding-top:6px;border-top:.5px solid var(--mvc-well-bd)}
+.mvc-speed-list.mvc-opened-above .mvc-custom-speed-row{padding-top:0;padding-bottom:6px;border-top:none;border-bottom:.5px solid var(--mvc-well-bd)}
 .mvc-custom-inp{flex:1;width:auto!important;min-width:0;text-align:left!important;padding:5.5px 10px!important;border-radius:var(--mvc-r-ctrl)!important;background:var(--mvc-inp-bg)!important}
-${M} button.mvc-custom-speed-btn{padding:6px 14px;border-radius:var(--mvc-r-ctrl);font-size:12px;font-weight:700;color:var(--mvc-cta-fg);text-shadow:none;background:linear-gradient(180deg,var(--mvc-accent) 0%,var(--mvc-accent-deep) 100%);border:.5px solid var(--mvc-accent-border);box-shadow:0 2px 6px rgba(10,132,255,.26),inset 0 1px .5px rgba(255,255,255,.48);transition:transform .1s ease}
+.mvc-custom-speed-row .mvc-custom-inp{grid-column:span 2;width:100%!important;font-size:12px!important;padding:6px 10px!important}
+${M} button.mvc-custom-speed-btn{grid-column:span 1;width:100%;padding:6px 8px;border-radius:var(--mvc-r-ctrl);font-size:12px;font-weight:700;color:var(--mvc-cta-fg);text-shadow:none;background:linear-gradient(180deg,var(--mvc-accent) 0%,var(--mvc-accent-deep) 100%);border:.5px solid var(--mvc-accent-border);box-shadow:0 2px 6px color-mix(in srgb,var(--mvc-accent) 28%,transparent),inset 0 1px .5px rgba(255,255,255,.48);transition:transform .1s ease,filter .14s ease}
+@media(hover:hover){${M} button.mvc-custom-speed-btn:hover{filter:brightness(1.08)}}
 ${M} button.mvc-custom-speed-btn:active{transform:scale(.93)}
 .mvc-menu.mvc-skip-menu{flex-direction:row;gap:4px;padding:4px 5px;border-radius:var(--mvc-r-pill);flex-wrap:nowrap;align-items:center;overflow:hidden;touch-action:manipulation}
 .mvc-menu.mvc-skip-menu.mvc-skip-rewind{background:var(--mvc-skip-rw-bg);border:.5px solid rgba(255,255,255,.34)}
@@ -6426,14 +6660,9 @@ ${M} button.mvc-skip-btn{border-radius:var(--mvc-r-ctrl);padding:6.5px 11px;font
 .mvc-menu.mvc-skip-rewind button.mvc-skip-btn{color:var(--mvc-skip-rw-fg)}
 .mvc-menu.mvc-skip-forward button.mvc-skip-btn{color:var(--mvc-skip-fw-fg)}
 ${M} button.mvc-skip-btn:active{transform:scale(.90);background:var(--mvc-ctrl-hover)}
-.mvc-toast,.mvc-speed-toast{position:fixed;z-index:${z};pointer-events:none;border:var(--mvc-toast-rim);opacity:0;visibility:hidden}
-.mvc-toast{left:0;right:0;margin:0 auto;width:fit-content;bottom:82px;transform:translateY(8px) scale(.96);padding:8px 18px;border-radius:var(--mvc-r-pill);background:var(--mvc-toast-bg);box-shadow:0 10px 28px rgba(0,0,0,.38),inset 0 1px .6px rgba(255,255,255,.58);color:var(--mvc-text);font-size:13px;font-weight:650;max-width:88vw;text-align:center;text-shadow:var(--mvc-txt-sh);transition:opacity .24s ease,transform .24s cubic-bezier(.22,1,.36,1),visibility 0s linear .24s}
+.mvc-toast{position:fixed;z-index:${z};pointer-events:none;border:var(--mvc-toast-rim);opacity:0;visibility:hidden;inset-inline:0;margin-inline:auto;width:fit-content;bottom:82px;transform:translateY(8px) scale(.96);padding:8px 18px;border-radius:var(--mvc-r-pill);background:var(--mvc-toast-bg);box-shadow:0 10px 28px rgba(0,0,0,.38),inset 0 1px .6px rgba(255,255,255,.58);color:var(--mvc-text);font-size:13px;font-weight:650;max-width:88vw;text-align:center;text-shadow:var(--mvc-txt-sh);transition:opacity .24s ease,transform .24s cubic-bezier(.22,1,.36,1),visibility 0s linear .24s}
 .mvc-toast.mvc-toast-on{opacity:1;visibility:visible;transform:translateY(0) scale(1);transition-delay:0s}
-.mvc-speed-toast{contain:size layout style;width:136px;height:56px;display:flex;align-items:center;justify-content:center;padding:0;white-space:nowrap;line-height:1;left:50%;top:50%;transform:translate3d(-50%,-50%,0);border-radius:28px;background:var(--mvc-hud-bg);border-color:rgba(255,255,255,.46);box-shadow:0 4px 10px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.52);color:var(--mvc-hud-fg);font-size:25px;font-weight:750;letter-spacing:-.02em;text-shadow:none;transition:opacity .18s ease,visibility 0s linear .18s}
-.mvc-speed-val{display:flex;align-items:center;justify-content:center;width:100%;height:100%;contain:strict;transform:translateZ(0)}
-.mvc-speed-toast.mvc-toast-on{opacity:1;visibility:visible;will-change:opacity,transform;transition-delay:0s}
-.mvc-speed-toast.snapped{color:var(--mvc-snap-fg,#fef08a)!important;border-color:var(--mvc-snap-bd,rgba(254,240,138,.82))!important}
-.mvc-bento-menu{gap:7px}
+.mvc-bento-menu{gap:7px;width:min(314px,94vw)}
 .mvc-head-row{display:flex;align-items:center;gap:6px}
 ${M} button.mvc-tele-badge{flex:1;min-width:0;contain:content;text-align:left;padding:6px 12px;border-radius:var(--mvc-r-ctrl);background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);color:var(--mvc-text);font-size:11.5px;font-weight:650;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:inset 0 1px 0 rgba(255,255,255,.20);transition:background .14s ease,transform .1s ease}
 @media(hover:hover){${M} button.mvc-tele-badge:hover{background:var(--mvc-ctrl-hover)}}
@@ -6466,9 +6695,10 @@ ${M} input.mvc-settings-input{width:50px;background:var(--mvc-inp-bg);border:.5p
 ${M} input.mvc-settings-input:focus{border-color:var(--mvc-accent-border)}
 ${M} select.mvc-settings-select{background:var(--mvc-inp-bg);border:.5px solid var(--mvc-ctrl-bd);color:var(--mvc-text);border-radius:var(--mvc-r-ctrl);font-size:12px;font-weight:600;padding:5.5px 12px;flex-grow:1}
 ${M} select.mvc-settings-select option{background:var(--mvc-opt-bg);color:var(--mvc-opt-fg)}
-.mvc-segmented-group{display:inline-flex;align-items:center;background:var(--mvc-well-bg);border:.5px solid var(--mvc-well-bd);border-radius:var(--mvc-r-track);padding:2.5px;gap:2px;flex:1}
+.mvc-segmented-group{display:inline-flex;align-items:center;background:var(--mvc-well-bg);border:.5px solid var(--mvc-well-bd);border-radius:var(--mvc-r-track);padding:2.5px;gap:2px;flex:1;min-width:0}
+.mvc-segmented-group.mvc-seg-compact{padding:2px;gap:1.5px}
 ${M} button.mvc-seg-btn{flex:1;border:0;background:transparent;color:var(--mvc-muted);font-size:10.8px;font-weight:650;padding:4.5px 5px;border-radius:var(--mvc-r-seg);white-space:nowrap;transition:color .14s ease,background .14s ease}
-${M} .mvc-seg-compact button.mvc-seg-btn{padding:4.5px 2.5px;font-size:10.3px}
+${M} .mvc-seg-compact button.mvc-seg-btn{padding:4.5px 2px;font-size:10px}
 ${M} button.mvc-seg-btn.mvc-seg-active{background:var(--mvc-tab-active-bg);color:var(--mvc-tab-active-fg);box-shadow:0 1.5px 5px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.32)}
 .mvc-sleep-custom-row{display:none;align-items:center;gap:5px;padding-top:1px}
 .mvc-sleep-custom-row.mvc-open{display:flex}
@@ -6486,24 +6716,25 @@ ${M} input.mvc-step-inp{width:44px;height:23px;border:0;background:transparent;c
 .mvc-sw-sub{font-size:10.3px;color:var(--mvc-muted);line-height:1.25}
 ${M} button.mvc-sw{position:relative;width:40px;height:23px;padding:0;flex-shrink:0;border-radius:999px;border:.5px solid var(--mvc-ctrl-bd);background-image:none;background-color:var(--mvc-sw-off);box-shadow:inset 0 1px 2px rgba(0,0,0,.24);transition:background-color .2s ease,border-color .2s ease}
 .mvc-sw-knob{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.36);transition:transform .2s cubic-bezier(.22,1,.36,1)}
-${M} button.mvc-sw.mvc-sw-on{background-color:var(--mvc-mint);border-color:rgba(134,239,172,.65)}
+${M} button.mvc-sw.mvc-sw-on{background-color:var(--mvc-mint);border-color:color-mix(in srgb,var(--mvc-mint) 65%,#fff)}
 ${M} button.mvc-sw.mvc-sw-on .mvc-sw-knob{transform:translateX(17px)}
-${M} input.mvc-settings-slider{-webkit-appearance:none;appearance:none;width:100%;flex-grow:1;height:26px;margin:0;padding:0;background:transparent;cursor:pointer;touch-action:none!important}
-${M} input.mvc-settings-slider:focus:not(:focus-visible),${M} input.mvc-settings-input:focus:not(:focus-visible),${M} select.mvc-settings-select:focus:not(:focus-visible),${M} input.mvc-step-inp:focus:not(:focus-visible){outline:none}
+${M} input.mvc-settings-slider{appearance:none;width:100%;flex-grow:1;height:26px;margin:0;padding:0;background:transparent;cursor:pointer;touch-action:none!important}
+${M} :is(input.mvc-settings-slider,input.mvc-settings-input,select.mvc-settings-select,input.mvc-step-inp):focus:not(:focus-visible){outline:none}
 ${M} input.mvc-settings-slider::-webkit-slider-runnable-track{width:100%;height:6px;border-radius:999px;border:0;background:linear-gradient(90deg,var(--mvc-accent) var(--pct,50%),var(--mvc-track-bg) var(--pct,50%))}
-${M} input.mvc-settings-slider::-webkit-slider-thumb{-webkit-appearance:none;width:19px;height:19px;border-radius:50%;background:var(--mvc-thumb-bg);border:.5px solid rgba(0,0,0,.12);box-shadow:0 2px 7px rgba(0,0,0,.40),0 0 0 .5px rgba(255,255,255,.85);margin-top:-6.5px;transition:transform .14s cubic-bezier(.22,1,.36,1)}
+${M} input.mvc-settings-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:19px;height:19px;border-radius:50%;background:var(--mvc-thumb-bg);border:.5px solid rgba(0,0,0,.12);box-shadow:0 2px 7px rgba(0,0,0,.40),0 0 0 .5px rgba(255,255,255,.85);margin-top:-6.5px;transition:transform .14s cubic-bezier(.22,1,.36,1)}
 ${M} input.mvc-settings-slider:active::-webkit-slider-thumb{transform:scale(1.15)}
 ${M} input.mvc-settings-slider::-moz-range-track{width:100%;height:6px;border-radius:999px;border:0;background:linear-gradient(90deg,var(--mvc-accent) var(--pct,50%),var(--mvc-track-bg) var(--pct,50%))}
 ${M} input.mvc-settings-slider::-moz-range-thumb{box-sizing:border-box;width:19px;height:19px;border-radius:50%;background:var(--mvc-thumb-bg);border:.5px solid rgba(0,0,0,.12);box-shadow:0 2px 7px rgba(0,0,0,.40),0 0 0 .5px rgba(255,255,255,.85);transition:transform .14s cubic-bezier(.22,1,.36,1)}
 ${M} input.mvc-settings-slider:active::-moz-range-thumb{transform:scale(1.15)}
 ${M} button.mvc-settings-btn{font-size:11.5px;padding:5.5px 10px;color:var(--mvc-text);border-radius:var(--mvc-r-ctrl);white-space:nowrap;font-weight:650;background:var(--mvc-ctrl-bg);border:.5px solid var(--mvc-ctrl-bd);box-shadow:0 1px 2.5px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.20);transition:transform .1s ease,background .14s ease}
 @media(hover:hover){${M} button.mvc-settings-btn:hover{background:var(--mvc-ctrl-hover)}}
-${M} button.mvc-settings-btn.mvc-btn-mint{background:rgba(48,209,88,.34);border-color:rgba(134,239,172,.58);color:#fff}
+${M} button.mvc-settings-btn.mvc-btn-mint{background:color-mix(in srgb,var(--mvc-mint) 34%,transparent);border-color:color-mix(in srgb,var(--mvc-mint) 62%,#fff);color:#fff}
 ${M} button.mvc-settings-btn.mvc-btn-cyan{background:var(--mvc-accent-subtle);border-color:var(--mvc-accent-border);color:var(--mvc-text)}
 ${M} button.mvc-settings-btn:active{background:var(--mvc-ctrl-hover);transform:scale(.95)}
 .mvc-flex-btn{display:inline-flex;align-items:center;justify-content:center;gap:4.5px}
 ${M} button.mvc-mute-btn{padding:5.5px 7.5px;border-radius:var(--mvc-r-ctrl);flex-shrink:0}
-@media(prefers-reduced-motion:reduce){.mvc-ui-wrap,${P},${P} button.mvc-btn,${M} button,.mvc-toast,.mvc-speed-toast,.mvc-sw-knob{transition:none!important}}`;
+@media(prefers-reduced-motion:reduce){.mvc-ui-wrap,${P},${P} button.mvc-btn,${M} button,${M} button.mvc-speed-toggle svg,.mvc-toast,.mvc-sw-knob,.mvc-status-led{transition:none!important}.mvc-toast{transform:none!important}${M} input.mvc-settings-slider::-webkit-slider-thumb{transition:none!important}${M} input.mvc-settings-slider::-moz-range-thumb{transition:none!important}}
+@media(forced-colors:active){${P},${M},.mvc-toast{border:1px solid CanvasText!important}${P}::before{display:none!important}.mvc-status-led.mvc-led-on,.mvc-sw-knob{background:Highlight!important;border:1px solid CanvasText!important}${M} button.mvc-sw{border:1px solid ButtonText!important}${M} input.mvc-settings-slider::-webkit-slider-runnable-track{border:1px solid CanvasText}${M} input.mvc-settings-slider::-moz-range-track{border:1px solid CanvasText}}`;
   }
 }
 

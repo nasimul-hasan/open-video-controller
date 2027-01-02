@@ -4,8 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Open Video Controller — Full Settings</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <style>
     :root {
+      color-scheme: dark;
+      accent-color: #38bdf8;
       --bg: #0f131a;
       --card: rgba(255, 255, 255, 0.05);
       --border: rgba(255, 255, 255, 0.12);
@@ -16,19 +19,21 @@
       --muted: #94a3b8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { background: var(--bg); }
+    html { background: var(--bg); scrollbar-gutter: stable; }
     body {
       width: 100%;
       max-width: 640px;
       min-height: 100vh;
+      min-height: 100dvh;
       margin: 0 auto;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12.5px;
       padding: 18px 16px 64px;
       user-select: none;
     }
+    button, a, summary { touch-action: manipulation; }
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
@@ -48,7 +53,7 @@
       overflow: hidden; flex-shrink: 0;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
     }
-    .title { font-size: 14.5px; font-weight: 700; color: #fff; }
+    .title { font-size: 14.5px; font-weight: 700; color: #fff; line-height: 1.25; }
     .head-right { display: flex; align-items: center; gap: 6px; }
     .power-btn {
       padding: 4px 10px; border-radius: 999px;
@@ -67,6 +72,7 @@
       background: rgba(56, 189, 248, 0.14);
       padding: 3px 8px; border-radius: 999px;
       border: 0.5px solid rgba(56, 189, 248, 0.3);
+      font-variant-numeric: tabular-nums;
     }
     .tabs {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 9px;
@@ -85,6 +91,7 @@
     }
     .section { display: none; flex-direction: column; gap: 8px; content-visibility: hidden; }
     .section.active { display: flex; content-visibility: visible; }
+    .section[hidden] { display: none; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -111,6 +118,7 @@
       width: 78px; padding: 4px 6px; border-radius: 7px;
       border: 1px solid var(--border); background: rgba(0,0,0,0.45);
       color: #fff; font-size: 12px; font-weight: 600; text-align: center;
+      font-variant-numeric: tabular-nums;
     }
     .input-list, .input-txt {
       width: 100%; padding: 5.5px 8px; border-radius: 7px;
@@ -154,7 +162,6 @@
       transition: color 0.15s, background 0.15s;
     }
     details.adv-drawer summary::-webkit-details-marker { display: none; }
-    details.adv-drawer summary:hover { color: #fff; background: rgba(255, 255, 255, 0.04); }
     details.adv-drawer[open] summary {
       color: var(--accent); border-bottom: 1px solid var(--border);
       background: rgba(56, 189, 248, 0.08);
@@ -162,7 +169,10 @@
     .adv-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
     .key-pair { display: flex; gap: 5px; align-items: center; }
     .key-input {
-      width: 82px; padding: 4px 5px; border-radius: 7px;
+      field-sizing: content;
+      min-width: 72px;
+      max-width: 150px;
+      padding: 4px 6px; border-radius: 7px;
       border: 1px solid rgba(56, 189, 248, 0.35);
       background: rgba(56, 189, 248, 0.1);
       color: #64d2ff; font-size: 11px; font-weight: 700;
@@ -175,10 +185,12 @@
       color: #fff;
     }
     .key-head {
-      display: flex; justify-content: space-between;
+      display: flex; justify-content: space-between; align-items: center;
       font-size: 10.5px; color: var(--muted); font-weight: 600;
-      padding: 0 4px 2px 0; border-bottom: 0.5px solid var(--border);
+      padding: 0 0 4px; border-bottom: 0.5px solid var(--border);
     }
+    .key-head-cols { display: flex; gap: 5px; }
+    .key-head-cols span { min-width: 72px; text-align: center; }
     .btn-row { display: flex; gap: 6px; margin-top: 2px; }
     .btn {
       flex: 1; padding: 6.5px 8px; border-radius: 9px;
@@ -187,7 +199,6 @@
       color: #fff; font-size: 11.5px; font-weight: 600;
       cursor: pointer; transition: 0.15s;
     }
-    .btn:hover { background: rgba(255, 255, 255, 0.13); }
     .btn:active { transform: scale(0.97); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn:disabled:active { transform: none; }
@@ -202,6 +213,17 @@
       border-color: rgba(255, 159, 10, 0.38);
       color: #ffd60a;
     }
+    .btn-ok {
+      background: rgba(48, 209, 88, 0.2);
+      border-color: rgba(48, 209, 88, 0.45);
+      color: #4ade80;
+    }
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: #fda4af;
+    }
+    .site-form { display: flex; flex-direction: column; gap: 6px; }
     .site-add-row { display: flex; gap: 5px; align-items: center; }
     .site-select {
       padding: 5px 6px; border-radius: 7px;
@@ -212,8 +234,15 @@
       width: 54px; padding: 5px 4px; border-radius: 7px;
       border: 1px solid var(--border); background: rgba(0,0,0,0.45);
       color: #7dd3fc; font-size: 11.5px; font-weight: 700; text-align: center;
+      font-variant-numeric: tabular-nums;
     }
-    .site-list { display: flex; flex-direction: column; gap: 5px; max-height: 360px; overflow-y: auto; }
+    .site-list {
+      display: flex; flex-direction: column; gap: 5px;
+      max-height: 360px; overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+    }
     .site-item {
       display: flex; align-items: center; gap: 6px;
       padding: 6px 8px; border-radius: 9px;
@@ -237,30 +266,78 @@
       background: rgba(255,255,255,0.05); color: var(--muted); font-size: 12px; font-weight: 700;
       cursor: pointer; flex-shrink: 0;
     }
-    .site-del:hover { color: #fda4af; border-color: rgba(251, 113, 133, 0.45); background: rgba(244, 63, 94, 0.15); }
     .empty-note { text-align: center; padding: 10px 4px; color: var(--muted); font-size: 11px; }
     .status-msg {
-      position: fixed; left: 50%; bottom: 16px; z-index: 99;
+      position: fixed;
+      inset: auto auto 16px 50%;
+      margin: 0;
+      z-index: 99;
       transform: translate(-50%, 10px);
       opacity: 0; pointer-events: none;
       padding: 8px 15px; border-radius: 999px;
       background: rgba(15, 23, 42, 0.96);
       border: 1px solid rgba(74, 222, 128, 0.45);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+      width: max-content;
       max-width: calc(100vw - 24px);
       text-align: center; font-size: 11.5px; font-weight: 650;
       color: var(--green);
       transition: opacity 0.18s ease, transform 0.18s ease;
     }
-    .status-msg.show {
+    .status-msg.err {
+      color: #fda4af;
+      border-color: rgba(251, 113, 133, 0.5);
+    }
+    .status-msg.show,
+    .status-msg:popover-open {
       opacity: 1;
       transform: translate(-50%, 0);
+    }
+    .confirm-dialog {
+      margin: auto;
+      padding: 0;
+      width: min(350px, calc(100vw - 28px));
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: #141a24;
+      color: var(--text);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
+    }
+    .confirm-dialog::backdrop {
+      background: rgba(2, 6, 23, 0.68);
+    }
+    .confirm-form {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .confirm-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .confirm-desc {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .confirm-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    .confirm-actions .btn {
+      flex: 0 1 auto;
+      min-width: 84px;
     }
     .dev-footer {
       margin-top: 8px; padding-top: 8px;
       border-top: 1px solid var(--border);
       display: flex; flex-direction: column; gap: 5px;
       font-size: 11px; color: var(--muted);
+      user-select: text;
     }
     .dev-top { display: flex; align-items: center; justify-content: space-between; }
     .dev-name { color: #fff; font-weight: 700; }
@@ -275,7 +352,6 @@
     .dev-links { display: flex; justify-content: space-between; align-items: center; }
     .dev-links a { color: var(--accent); text-decoration: none; font-weight: 600; }
     .dev-links a.review-link { color: #fbbf24; }
-    .dev-links a:hover { text-decoration: underline; }
     .site-bar {
       display: none; align-items: center; justify-content: space-between; gap: 6px;
       padding: 5.5px 8px; margin-bottom: 7px; border-radius: 10px;
@@ -287,6 +363,7 @@
     .site-bar-host {
       font-size: 11.5px; font-weight: 700; color: #f8fafc;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      user-select: text;
     }
     .site-bar-rate {
       font-size: 10px; font-weight: 750; color: #7dd3fc; flex-shrink: 0;
@@ -319,7 +396,6 @@
       grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 9px; padding: 7px 9px;
     }
     .theme-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
-    .theme-item:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.22); }
     .theme-item.active {
       background: rgba(56, 189, 248, 0.14);
       border-color: rgba(125, 211, 252, 0.62);
@@ -381,29 +457,45 @@
       font-size: 11px; font-weight: 700; cursor: pointer; transition: 0.14s;
     }
     .seg-opt.active { background: rgba(56, 189, 248, 0.28); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28); }
-    .hidden-file { display: none; }
+    .hidden-file, .is-hidden { display: none !important; }
+    @media (hover: hover) {
+      details.adv-drawer summary:hover { color: #fff; background: rgba(255, 255, 255, 0.04); }
+      .btn:hover { background: rgba(255, 255, 255, 0.13); }
+      .site-del:hover { color: #fda4af; border-color: rgba(251, 113, 133, 0.45); background: rgba(244, 63, 94, 0.15); }
+      .dev-links a:hover { text-decoration: underline; }
+      .theme-item:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.22); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+    @media (forced-colors: active) {
+      .sw-toggle, .theme-item, .tab-btn, .seg-opt, .btn, .confirm-dialog, .status-msg { border: 1px solid ButtonText; }
+      .sw-toggle::after { background: ButtonText; }
+      .sw-toggle.on, .theme-item.active, .tab-btn.active, .seg-opt.active { outline: 2px solid Highlight; }
+    }
   </style>
 </head>
 <body>
 
-  <div class="header">
+  <header class="header">
     <div class="title-wrap">
-      <img src="icon.svg" alt="Logo" class="logo" width="30" height="30" decoding="async">
+      <img src="icon.svg" alt="" class="logo" width="30" height="30" decoding="async">
       <div>
-        <div class="title">Open Video Controller</div>
+        <h1 class="title">Open Video Controller</h1>
         <span class="sub-label">Crystal Pro · Full Settings</span>
       </div>
     </div>
     <div class="head-right">
-      <button type="button" class="power-btn" id="powerToggleBtn" title="Enable or Pause Extension Globally">⏻ ON</button>
-      <span class="badge">v30.2.7</span>
+      <button type="button" class="power-btn" id="powerToggleBtn" aria-pressed="true" title="Enable or Pause Extension Globally">⏻ ON</button>
+      <span class="badge" id="versionBadge">v30.2.8</span>
     </div>
-  </div>
+  </header>
 
+  <main>
   <!-- 1-TAP CURRENT SITE BAR (ZERO EXTRA PERMISSIONS) -->
-  <div class="site-bar" id="currentSiteBar">
+  <section class="site-bar" id="currentSiteBar" aria-label="Current active site">
     <div class="site-bar-info">
-      <span class="site-bar-dot">🌐</span>
+      <span class="site-bar-dot" aria-hidden="true">🌐</span>
       <span class="site-bar-host" id="curSiteHost">—</span>
       <span class="site-bar-rate" id="curSiteRate">1.00×</span>
     </div>
@@ -411,79 +503,79 @@
       <button type="button" class="site-bar-btn" id="curSitePinBtn" title="Pin current speed for this website">⚡ Pin</button>
       <button type="button" class="site-bar-btn danger" id="curSiteToggleBtn" title="Disable or enable OVC on this website">🚫 Disable</button>
     </div>
-  </div>
+  </section>
 
-  <div class="tabs" role="tablist">
-    <button type="button" class="tab-btn active" id="tabStyleBtn" role="tab" aria-selected="true" aria-controls="secStyle">🎨 Style</button>
-    <button type="button" class="tab-btn" id="tabSitesBtn" role="tab" aria-selected="false" aria-controls="secSites">🌐 Sites</button>
-    <button type="button" class="tab-btn" id="tabConfigBtn" role="tab" aria-selected="false" aria-controls="secConfig">⚙️ Config</button>
-    <button type="button" class="tab-btn" id="tabKeysBtn" role="tab" aria-selected="false" aria-controls="secKeys">⌨️ Keys</button>
+  <div class="tabs" role="tablist" aria-label="Settings sections">
+    <button type="button" class="tab-btn active" id="tabStyleBtn" role="tab" tabindex="0" aria-selected="true" aria-controls="secStyle">🎨 Style</button>
+    <button type="button" class="tab-btn" id="tabSitesBtn" role="tab" tabindex="-1" aria-selected="false" aria-controls="secSites">🌐 Sites</button>
+    <button type="button" class="tab-btn" id="tabConfigBtn" role="tab" tabindex="-1" aria-selected="false" aria-controls="secConfig">⚙️ Config</button>
+    <button type="button" class="tab-btn" id="tabKeysBtn" role="tab" tabindex="-1" aria-selected="false" aria-controls="secKeys">⌨️ Keys</button>
   </div>
 
   <!-- TAB 1: GLOBAL APPEARANCE & CUSTOM CSS -->
   <div class="section active" id="secStyle" role="tabpanel" aria-labelledby="tabStyleBtn">
     <div class="card">
-      <div class="card-title">Appearance (Synced Globally Across All Sites)</div>
-      <div class="theme-list" id="themeList">
-        <button type="button" class="theme-item theme-featured active" data-theme="dewdrop">
-          <span class="theme-swatch sw-dewdrop"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
+      <div class="card-title" id="lblThemeGroup">Appearance (Synced Globally Across All Sites)</div>
+      <div class="theme-list" id="themeList" role="radiogroup" aria-labelledby="lblThemeGroup">
+        <button type="button" class="theme-item theme-featured active" role="radio" aria-checked="true" data-theme="dewdrop">
+          <span class="theme-swatch sw-dewdrop" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span>
           <span class="theme-meta">
             <span class="theme-name">Crystal Dewdrop Pro · Default</span>
             <span class="theme-desc">Rimless curved glass edge + droplet buttons (120Hz)</span>
           </span>
-          <span class="theme-check">✓</span>
+          <span class="theme-check" aria-hidden="true">✓</span>
         </button>
-        <button type="button" class="theme-item" data-theme="hydro">
-          <span class="theme-top"><span class="theme-swatch sw-hydro"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
+        <button type="button" class="theme-item" role="radio" aria-checked="false" data-theme="hydro">
+          <span class="theme-top"><span class="theme-swatch sw-hydro" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check" aria-hidden="true">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Borderless Glass</span>
             <span class="theme-desc">Open ringless liquid pill</span>
           </span>
         </button>
-        <button type="button" class="theme-item" data-theme="prism">
-          <span class="theme-top"><span class="theme-swatch sw-prism"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
+        <button type="button" class="theme-item" role="radio" aria-checked="false" data-theme="prism">
+          <span class="theme-top"><span class="theme-swatch sw-prism" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check" aria-hidden="true">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Iridescent Prism</span>
             <span class="theme-desc">Sky-to-rose rainbow rim</span>
           </span>
         </button>
-        <button type="button" class="theme-item" data-theme="vision">
-          <span class="theme-top"><span class="theme-swatch sw-vision"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
+        <button type="button" class="theme-item" role="radio" aria-checked="false" data-theme="vision">
+          <span class="theme-top"><span class="theme-swatch sw-vision" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check" aria-hidden="true">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Vision Smoked</span>
             <span class="theme-desc">Deep smoked contrast</span>
           </span>
         </button>
-        <button type="button" class="theme-item" data-theme="obsidian">
-          <span class="theme-top"><span class="theme-swatch sw-obsidian"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
+        <button type="button" class="theme-item" role="radio" aria-checked="false" data-theme="obsidian">
+          <span class="theme-top"><span class="theme-swatch sw-obsidian" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check" aria-hidden="true">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Obsidian Titanium</span>
             <span class="theme-desc">Matte carbon &amp; gold</span>
           </span>
         </button>
-        <button type="button" class="theme-item" data-theme="ceramic">
-          <span class="theme-top"><span class="theme-swatch sw-ceramic"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
+        <button type="button" class="theme-item" role="radio" aria-checked="false" data-theme="ceramic">
+          <span class="theme-top"><span class="theme-swatch sw-ceramic" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check" aria-hidden="true">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Frosted Ceramic</span>
             <span class="theme-desc">Light porcelain &amp; blue</span>
           </span>
         </button>
-        <button type="button" class="theme-item" data-theme="cinema">
-          <span class="theme-top"><span class="theme-swatch sw-cinema"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
+        <button type="button" class="theme-item" role="radio" aria-checked="false" data-theme="cinema">
+          <span class="theme-top"><span class="theme-swatch sw-cinema" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check" aria-hidden="true">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Cinema Studio</span>
             <span class="theme-desc">Monitor matte &amp; amber</span>
           </span>
         </button>
-        <button type="button" class="theme-item" data-theme="aurora">
-          <span class="theme-top"><span class="theme-swatch sw-aurora"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
+        <button type="button" class="theme-item" role="radio" aria-checked="false" data-theme="aurora">
+          <span class="theme-top"><span class="theme-swatch sw-aurora" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check" aria-hidden="true">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Aurora Prism</span>
             <span class="theme-desc">Ocean-aqua &amp; sunset</span>
           </span>
         </button>
-        <button type="button" class="theme-item" data-theme="classic">
-          <span class="theme-top"><span class="theme-swatch sw-classic"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check">✓</span></span>
+        <button type="button" class="theme-item" role="radio" aria-checked="false" data-theme="classic">
+          <span class="theme-top"><span class="theme-swatch sw-classic" aria-hidden="true"><span class="sw-dot"></span><span class="sw-mid"></span><span class="sw-dot"></span></span><span class="theme-check" aria-hidden="true">✓</span></span>
           <span class="theme-meta">
             <span class="theme-name">Classic Crystal</span>
             <span class="theme-desc">Nostalgic Crystal Pro</span>
@@ -495,26 +587,26 @@
     <div class="card">
       <div class="card-title">Dock Finish</div>
       <div class="row">
-        <span class="label">Dock Size</span>
-        <div class="seg-bar" id="dockSizeGroup">
-          <button type="button" class="seg-opt" data-size="compact">Compact</button>
-          <button type="button" class="seg-opt active" data-size="default">Default</button>
-          <button type="button" class="seg-opt" data-size="large">Large</button>
+        <span class="label" id="lblDockSize">Dock Size</span>
+        <div class="seg-bar" id="dockSizeGroup" role="radiogroup" aria-labelledby="lblDockSize">
+          <button type="button" class="seg-opt" role="radio" aria-checked="false" data-size="compact">Compact</button>
+          <button type="button" class="seg-opt active" role="radio" aria-checked="true" data-size="default">Default</button>
+          <button type="button" class="seg-opt" role="radio" aria-checked="false" data-size="large">Large</button>
         </div>
       </div>
       <div class="row">
-        <span class="label">Skip Icons</span>
-        <div class="seg-bar" id="skipIconsGroup">
-          <button type="button" class="seg-opt active" data-skip="mono">Monochrome</button>
-          <button type="button" class="seg-opt" data-skip="tint">Theme Tint</button>
+        <span class="label" id="lblSkipIcons">Skip Icons</span>
+        <div class="seg-bar" id="skipIconsGroup" role="radiogroup" aria-labelledby="lblSkipIcons">
+          <button type="button" class="seg-opt active" role="radio" aria-checked="true" data-skip="mono">Monochrome</button>
+          <button type="button" class="seg-opt" role="radio" aria-checked="false" data-skip="tint">Theme Tint</button>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-title">Custom Controller CSS (Global or Domain-Scoped)</div>
+      <label for="customCssInput" class="card-title">Custom Controller CSS (Global or Domain-Scoped)</label>
       <span class="sub-label">Supports `:root[style*='--mvc-domain: "youtube.com"'] .mvc-ui-wrap { ... }`</span>
-      <textarea id="customCssInput" class="css-box" spellcheck="false" placeholder="/* Optional custom CSS for .mvc-panel, .mvc-menu, etc. */"></textarea>
+      <textarea id="customCssInput" class="css-box" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="/* Optional custom CSS for .mvc-panel, .mvc-menu, etc. */"></textarea>
       <div class="btn-row">
         <button type="button" class="btn" id="clearCustomCssBtn">Clear CSS</button>
         <button type="button" class="btn btn-primary" id="saveCustomCssBtn">✓ Apply Custom CSS</button>
@@ -527,19 +619,21 @@
   </div>
 
   <!-- TAB 2: PER-SITE RULES ENGINE -->
-  <div class="section" id="secSites" role="tabpanel" aria-labelledby="tabSitesBtn">
+  <div class="section" id="secSites" role="tabpanel" aria-labelledby="tabSitesBtn" hidden>
     <div class="card">
-      <div class="card-title">Add Per-Site Rule (Domain, Substring, or /Regex/)</div>
-      <span class="sub-label">Disable OVC on specific sites (e.g. meet.google.com) or set a custom starting speed per site!</span>
-      <input type="text" id="newRulePattern" class="input-txt" placeholder="e.g. coursera.org, /shorts/, twitch.tv">
-      <div class="site-add-row">
-        <select id="newRuleMode" class="site-select">
-          <option value="disable">🚫 Disable on Site</option>
-          <option value="speed">⚡ Custom Site Speed</option>
-        </select>
-        <input type="number" id="newRuleSpeed" class="site-spd-inp" min="0.1" max="16" step="0.1" value="1.5" title="Site Default Speed">
-        <button type="button" class="btn btn-primary" id="addSiteRuleBtn">+ Add Rule</button>
-      </div>
+      <form id="addRuleForm" class="site-form">
+        <label for="newRulePattern" class="card-title">Add Per-Site Rule (Domain, Substring, or /Regex/)</label>
+        <span class="sub-label">Disable OVC on specific sites (e.g. meet.google.com) or set a custom starting speed per site!</span>
+        <input type="text" id="newRulePattern" class="input-txt" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="e.g. coursera.org, /shorts/, twitch.tv">
+        <div class="site-add-row">
+          <select id="newRuleMode" class="site-select" aria-label="Rule action">
+            <option value="disable">🚫 Disable on Site</option>
+            <option value="speed">⚡ Custom Site Speed</option>
+          </select>
+          <input type="number" id="newRuleSpeed" class="site-spd-inp is-hidden" min="0.1" max="16" step="0.1" value="1.5" inputmode="decimal" aria-label="Custom site speed" title="Site Default Speed">
+          <button type="submit" class="btn btn-primary" id="addSiteRuleBtn">+ Add Rule</button>
+        </div>
+      </form>
     </div>
 
     <div class="card">
@@ -564,7 +658,7 @@
   </div>
 
   <!-- TAB 3: CONFIG & BACKUP -->
-  <div class="section" id="secConfig" role="tabpanel" aria-labelledby="tabConfigBtn">
+  <div class="section" id="secConfig" role="tabpanel" aria-labelledby="tabConfigBtn" hidden>
     <div class="card">
       <div class="card-title">Core Speed &amp; Media Behavior</div>
       <div class="row">
@@ -583,22 +677,22 @@
       </div>
       <div class="row">
         <div>
-          <span class="label">Speed Memory Scope</span>
+          <span class="label" id="lblSpeedScope">Speed Memory Scope</span>
           <span class="sub-label">Per-Site: YouTube &amp; Facebook remember separate speeds</span>
         </div>
-        <div class="seg-bar" id="speedScopeGroup">
-          <button type="button" class="seg-opt active" data-scope="site">Per-Site</button>
-          <button type="button" class="seg-opt" data-scope="global">Global</button>
+        <div class="seg-bar" id="speedScopeGroup" role="radiogroup" aria-labelledby="lblSpeedScope">
+          <button type="button" class="seg-opt active" role="radio" aria-checked="true" data-scope="site">Per-Site</button>
+          <button type="button" class="seg-opt" role="radio" aria-checked="false" data-scope="global">Global</button>
         </div>
       </div>
       <div class="row">
         <div>
-          <span class="label">Volume Memory Scope</span>
+          <span class="label" id="lblVolScope">Volume Memory Scope</span>
           <span class="sub-label">Global (default) or separate volume per website (1–100%)</span>
         </div>
-        <div class="seg-bar" id="volScopeGroup">
-          <button type="button" class="seg-opt active" data-vscope="global">Global</button>
-          <button type="button" class="seg-opt" data-vscope="site">Per-Site</button>
+        <div class="seg-bar" id="volScopeGroup" role="radiogroup" aria-labelledby="lblVolScope">
+          <button type="button" class="seg-opt active" role="radio" aria-checked="true" data-vscope="global">Global</button>
+          <button type="button" class="seg-opt" role="radio" aria-checked="false" data-vscope="site">Per-Site</button>
         </div>
       </div>
       <div class="row">
@@ -616,12 +710,12 @@
         <button type="button" class="sw-toggle" id="sw_startHidden" role="switch" aria-checked="false" aria-label="Start Hidden"></button>
       </div>
       <div class="row">
-        <span class="label">Default Speed (×)</span>
-        <input type="number" id="core_defaultSpeed" class="input-num" min="0.1" max="16" step="0.1">
+        <label class="label" for="core_defaultSpeed">Default Speed (×)</label>
+        <input type="number" id="core_defaultSpeed" class="input-num" min="0.1" max="16" step="0.1" inputmode="decimal">
       </div>
       <div class="row">
-        <span class="label">Fast Speed (G Toggle ×)</span>
-        <input type="number" id="core_preferredSpeed" class="input-num" min="0.1" max="16" step="0.1">
+        <label class="label" for="core_preferredSpeed">Fast Speed (G Toggle ×)</label>
+        <input type="number" id="core_preferredSpeed" class="input-num" min="0.1" max="16" step="0.1" inputmode="decimal">
       </div>
     </div>
 
@@ -629,135 +723,107 @@
       <div class="card-title">Position &amp; Fade</div>
       <div class="row">
         <div>
-          <span class="label">Right Offset (px)</span>
+          <label class="label" for="cfg_DEFAULT_RIGHT_OFFSET">Right Offset (px)</label>
           <span class="sub-label">Gap from video right corner</span>
         </div>
-        <input type="number" id="cfg_DEFAULT_RIGHT_OFFSET" class="input-num">
+        <input type="number" id="cfg_DEFAULT_RIGHT_OFFSET" class="input-num" min="0" max="200" inputmode="numeric">
       </div>
       <div class="row">
         <div>
-          <span class="label">Reels / Shorts Bottom Lift (px)</span>
+          <label class="label" for="cfg_REELS_BOTTOM_OFFSET">Reels / Shorts Bottom Lift (px)</label>
           <span class="sub-label">Extra height above captions</span>
         </div>
-        <input type="number" id="cfg_REELS_BOTTOM_OFFSET" class="input-num">
+        <input type="number" id="cfg_REELS_BOTTOM_OFFSET" class="input-num" min="0" max="300" inputmode="numeric">
       </div>
       <div class="row">
         <div>
-          <span class="label">Screen Edge Margin (px)</span>
+          <label class="label" for="cfg_EDGE">Screen Edge Margin (px)</label>
           <span class="sub-label">Minimum border distance</span>
         </div>
-        <input type="number" id="cfg_EDGE" class="input-num">
+        <input type="number" id="cfg_EDGE" class="input-num" min="0" max="120" inputmode="numeric">
       </div>
       <div class="row">
         <div>
-          <span class="label">Idle Opacity (0.05 – 1.0)</span>
+          <label class="label" for="cfg_UI_FADE_OPACITY">Idle Opacity (0.05 – 1.0)</label>
           <span class="sub-label">Transparency when inactive</span>
         </div>
-        <input type="number" id="cfg_UI_FADE_OPACITY" class="input-num" step="0.02">
+        <input type="number" id="cfg_UI_FADE_OPACITY" class="input-num" min="0.05" max="1" step="0.02" inputmode="decimal">
       </div>
       <div class="row">
         <div>
-          <span class="label">Auto-Fade Time (ms)</span>
+          <label class="label" for="cfg_UI_FADE_TIMEOUT">Auto-Fade Time (ms)</label>
           <span class="sub-label">3200 = 3.2 seconds</span>
         </div>
-        <input type="number" id="cfg_UI_FADE_TIMEOUT" class="input-num" step="100">
+        <input type="number" id="cfg_UI_FADE_TIMEOUT" class="input-num" min="300" max="60000" step="100" inputmode="numeric">
       </div>
     </div>
 
     <div class="card">
       <div class="card-title">Menu Presets (Comma Separated)</div>
       <div class="col-row">
-        <span class="label">Speed Grid Options (3×3 Grid)</span>
-        <input type="text" id="cfg_DEFAULT_SPEEDS" class="input-list">
+        <label class="label" for="cfg_DEFAULT_SPEEDS">Speed Grid Options (3-Column Grid)</label>
+        <input type="text" id="cfg_DEFAULT_SPEEDS" class="input-list" autocapitalize="none" autocorrect="off" spellcheck="false">
       </div>
       <div class="col-row">
-        <span class="label">Long-Press Skip Options (sec)</span>
-        <input type="text" id="cfg_DEFAULT_SKIP_DURATIONS" class="input-list">
+        <label class="label" for="cfg_DEFAULT_SKIP_DURATIONS">Long-Press Skip Options (sec)</label>
+        <input type="text" id="cfg_DEFAULT_SKIP_DURATIONS" class="input-list" autocapitalize="none" autocorrect="off" spellcheck="false">
       </div>
       <div class="col-row">
-        <span class="label">Sleep Timer Presets (min)</span>
-        <input type="text" id="cfg_DEFAULT_SLEEPS" class="input-list">
+        <label class="label" for="cfg_DEFAULT_SLEEPS">Sleep Timer Presets (min)</label>
+        <input type="text" id="cfg_DEFAULT_SLEEPS" class="input-list" autocapitalize="none" autocorrect="off" spellcheck="false">
       </div>
     </div>
 
     <details class="adv-drawer">
       <summary>
-        <span>🛠️ Advanced &amp; Engine Tuning (15)</span>
-        <span>▾</span>
+        <span>🛠️ Advanced &amp; Engine Tuning (9)</span>
+        <span aria-hidden="true">▾</span>
       </summary>
       <div class="adv-body">
         <div class="card">
           <div class="card-title">Touch, Drag &amp; Detection</div>
           <div class="row">
-            <span class="label">Corner Snap Radius (px)</span>
-            <input type="number" id="cfg_CORNER_SNAP_DIST" class="input-num">
+            <label class="label" for="cfg_CORNER_SNAP_DIST">Corner Snap Radius (px)</label>
+            <input type="number" id="cfg_CORNER_SNAP_DIST" class="input-num" min="0" max="200" inputmode="numeric">
           </div>
           <div class="row">
-            <span class="label">Long-Press Hold (ms)</span>
-            <input type="number" id="cfg_LONG_PRESS_DURATION_MS" class="input-num" step="10">
+            <label class="label" for="cfg_LONG_PRESS_DURATION_MS">Long-Press Hold (ms)</label>
+            <input type="number" id="cfg_LONG_PRESS_DURATION_MS" class="input-num" min="100" max="2000" step="10" inputmode="numeric">
           </div>
           <div class="row">
-            <span class="label">Haptic Vibrate (ms)</span>
-            <input type="number" id="cfg_LONG_PRESS_VIBRATE_MS" class="input-num">
+            <label class="label" for="cfg_LONG_PRESS_VIBRATE_MS">Haptic Vibrate (ms)</label>
+            <input type="number" id="cfg_LONG_PRESS_VIBRATE_MS" class="input-num" min="0" max="100" inputmode="numeric">
           </div>
           <div class="row">
-            <span class="label">DRAG_THRESHOLD (px)</span>
-            <input type="number" id="cfg_DRAG_THRESHOLD" class="input-num">
+            <label class="label" for="cfg_DRAG_THRESHOLD">DRAG_THRESHOLD (px)</label>
+            <input type="number" id="cfg_DRAG_THRESHOLD" class="input-num" min="2" max="50" inputmode="numeric">
           </div>
           <div class="row">
             <div>
-              <span class="label">MIN_VIDEO_AREA (px²)</span>
+              <label class="label" for="cfg_MIN_VIDEO_AREA">MIN_VIDEO_AREA (px²)</label>
               <span class="sub-label">Ignore tiny ads (140×140 = 19600)</span>
             </div>
-            <input type="number" id="cfg_MIN_VIDEO_AREA" class="input-num" step="100">
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">Glide Speed Slider Physics</div>
-          <div class="row">
-            <span class="label">SLIDER_SENSITIVITY</span>
-            <input type="number" id="cfg_SLIDER_SENSITIVITY" class="input-num" step="0.0005">
-          </div>
-          <div class="row">
-            <span class="label">SLIDER_POWER</span>
-            <input type="number" id="cfg_SLIDER_POWER" class="input-num" step="0.02">
-          </div>
-          <div class="row">
-            <span class="label">SNAP_THRESHOLD</span>
-            <input type="number" id="cfg_SNAP_THRESHOLD" class="input-num" step="0.01">
-          </div>
-          <div class="row">
-            <span class="label">SNAP_STRENGTH</span>
-            <input type="number" id="cfg_SNAP_STRENGTH" class="input-num" step="0.05">
-          </div>
-          <div class="col-row">
-            <span class="label">DEFAULT_SNAP_POINTS</span>
-            <input type="text" id="cfg_DEFAULT_SNAP_POINTS" class="input-list">
+            <input type="number" id="cfg_MIN_VIDEO_AREA" class="input-num" min="100" max="1000000" step="100" inputmode="numeric">
           </div>
         </div>
 
         <div class="card">
           <div class="card-title">Internal Engine &amp; Delays</div>
           <div class="row">
-            <span class="label">MAX_Z_INDEX</span>
-            <input type="number" id="cfg_MAX_Z_INDEX" class="input-num">
+            <label class="label" for="cfg_MAX_Z_INDEX">MAX_Z_INDEX</label>
+            <input type="number" id="cfg_MAX_Z_INDEX" class="input-num" min="1000" max="2147483647" inputmode="numeric">
           </div>
           <div class="row">
-            <span class="label">SPEED_TOAST_FADE_DELAY</span>
-            <input type="number" id="cfg_SPEED_TOAST_FADE_DELAY" class="input-num">
+            <label class="label" for="cfg_MUTATION_DEBOUNCE_MS">MUTATION_DEBOUNCE_MS</label>
+            <input type="number" id="cfg_MUTATION_DEBOUNCE_MS" class="input-num" min="50" max="2000" inputmode="numeric">
           </div>
           <div class="row">
-            <span class="label">MUTATION_DEBOUNCE_MS</span>
-            <input type="number" id="cfg_MUTATION_DEBOUNCE_MS" class="input-num">
+            <label class="label" for="cfg_STORAGE_DEBOUNCE_MS">STORAGE_DEBOUNCE_MS</label>
+            <input type="number" id="cfg_STORAGE_DEBOUNCE_MS" class="input-num" min="50" max="2000" inputmode="numeric">
           </div>
           <div class="row">
-            <span class="label">STORAGE_DEBOUNCE_MS</span>
-            <input type="number" id="cfg_STORAGE_DEBOUNCE_MS" class="input-num">
-          </div>
-          <div class="row">
-            <span class="label">VISIBILITY_GUARDIAN_DELAY</span>
-            <input type="number" id="cfg_VISIBILITY_GUARDIAN_DELAY" class="input-num">
+            <label class="label" for="cfg_VISIBILITY_GUARDIAN_DELAY">VISIBILITY_GUARDIAN_DELAY</label>
+            <input type="number" id="cfg_VISIBILITY_GUARDIAN_DELAY" class="input-num" min="50" max="2000" inputmode="numeric">
           </div>
         </div>
       </div>
@@ -779,7 +845,7 @@
   </div>
 
   <!-- TAB 4: PC KEYBOARD SHORTCUTS (MODIFIER CHORDS + 18 ACTIONS) -->
-  <div class="section" id="secKeys" role="tabpanel" aria-labelledby="tabKeysBtn">
+  <div class="section" id="secKeys" role="tabpanel" aria-labelledby="tabKeysBtn" hidden>
     <div class="card">
       <div class="row">
         <div>
@@ -794,7 +860,7 @@
       <div class="card-title">Click &amp; press key or Ctrl/Alt/Shift + key (Backspace = None)</div>
       <div class="key-head">
         <span>Action (Auto-paused in inputs)</span>
-        <span>Primary &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Alt</span>
+        <div class="key-head-cols"><span>Primary</span><span>Alt</span></div>
       </div>
 
       <div class="row">
@@ -956,14 +1022,26 @@
       <button type="button" class="btn btn-primary" id="saveKeysBtn">✓ Save Shortcuts</button>
     </div>
   </div>
+  </main>
 
-  <div class="status-msg" id="statusMsg" role="status" aria-live="polite"></div>
+  <dialog class="confirm-dialog" id="confirmDialog" closedby="any" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
+    <form method="dialog" class="confirm-form">
+      <div class="confirm-title" id="confirmTitle">Confirm Action</div>
+      <p class="confirm-desc" id="confirmDesc"></p>
+      <div class="confirm-actions">
+        <button type="submit" class="btn" id="confirmCancelBtn" value="cancel">Cancel</button>
+        <button type="submit" class="btn btn-danger" id="confirmOkBtn" value="confirm">Confirm</button>
+      </div>
+    </form>
+  </dialog>
 
-  <div class="dev-footer">
+  <div class="status-msg" id="statusMsg" popover="manual" role="status" aria-live="polite"></div>
+
+  <footer class="dev-footer">
     <div class="dev-top">
       <div>Developed by <span class="dev-name">Nasimul Hasan Maruf</span></div>
       <span class="bd-badge" title="Made in Bangladesh">
-        <svg class="bd-flag" viewBox="0 0 20 12" xmlns="http://www.w3.org/2000/svg">
+        <svg class="bd-flag" viewBox="0 0 20 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect width="20" height="12" fill="#006a4e"/>
           <circle cx="9" cy="6" r="4" fill="#f42a41"/>
         </svg>
@@ -974,8 +1052,8 @@
       <a href="https://addons.mozilla.org/firefox/addon/open_video_controller/" target="_blank" rel="noopener noreferrer" class="review-link">⭐ Write a Review</a>
       <a href="mailto:nh.nasimul@gmail.com">✉️ nh.nasimul@gmail.com</a>
     </div>
-  </div>
+  </footer>
 
-  <script src="options.js"></script>
+  <script src="options.js" defer></script>
 </body>
 </html>

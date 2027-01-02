@@ -1,53 +1,57 @@
-(function () {
+(() => {
   'use strict';
 
-  const extApi = (typeof browser !== 'undefined' && browser.storage) ? browser : chrome;
+  const extApi = globalThis.browser ?? globalThis.chrome;
+  const storeApi = extApi?.storage?.local;
 
   const DEFAULT_SITE_RULES = [
     { pattern: 'imgur.com', enabled: false, speed: null },
     { pattern: 'teams.microsoft.com', enabled: false, speed: null },
     { pattern: 'meet.google.com', enabled: false, speed: null }
   ];
+  const cloneDefaultRules = () => (typeof structuredClone === 'function'
+    ? structuredClone(DEFAULT_SITE_RULES)
+    : DEFAULT_SITE_RULES.map(r => ({ ...r })));
 
   let addonEnabled = true;
   let activeSite = null;
-  let siteRules = DEFAULT_SITE_RULES.map(r => Object.assign({}, r));
+  let siteRules = cloneDefaultRules();
   let cmdSeq = 0;
 
+  const versionBadge = document.getElementById('versionBadge');
   const powerToggleBtn = document.getElementById('powerToggleBtn');
   const currentSiteBar = document.getElementById('currentSiteBar');
   const curSiteHost = document.getElementById('curSiteHost');
   const curSiteRate = document.getElementById('curSiteRate');
   const curSitePinBtn = document.getElementById('curSitePinBtn');
   const curSiteToggleBtn = document.getElementById('curSiteToggleBtn');
+  const liveSpeedDeck = document.getElementById('liveSpeedDeck');
   const openSettingsBtn = document.getElementById('openSettingsBtn');
+  const jumpRow = document.getElementById('jumpRow');
   const statusMsg = document.getElementById('statusMsg');
 
+  try {
+    const ver = extApi?.runtime?.getManifest?.()?.version;
+    if (ver && versionBadge) versionBadge.textContent = `v${ver}`;
+  } catch {}
+
   let statusTimer = null;
-  const showStatus = (text, isWarn) => {
+  const showStatus = (text, isWarn = false) => {
     if (!statusMsg) return;
     statusMsg.textContent = text;
-    statusMsg.style.color = isWarn ? '#fbbf24' : '#30d158';
+    statusMsg.classList.toggle('warn', Boolean(isWarn));
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { statusMsg.textContent = ''; }, 2400);
   };
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-  const storageGet = (keys, cb) => {
-    if (typeof browser !== 'undefined' && browser.storage?.local) {
-      browser.storage.local.get(keys).then(cb).catch(() => cb({}));
-    } else {
-      extApi.storage.local.get(keys, r => cb(r || {}));
-    }
+  const storageGet = async keys => {
+    try { return (await storeApi?.get(keys)) || {}; }
+    catch { return {}; }
   };
-
-  const storageSet = (obj, cb) => {
-    if (typeof browser !== 'undefined' && browser.storage?.local) {
-      browser.storage.local.set(obj).then(() => cb && cb()).catch(() => {});
-    } else {
-      extApi.storage.local.set(obj, cb || (() => {}));
-    }
+  const storageSet = async obj => {
+    try { await storeApi?.set(obj); return true; }
+    catch { return false; }
   };
 
   const isValidPattern = raw => {
@@ -56,7 +60,7 @@
     if (!p.startsWith('/')) return true;
     const parts = p.split('/');
     if (parts.length < 3) return false;
-    const hasFlags = /\/(?!.*(.).*\1)[gimsuy]*$/.test(p);
+    const hasFlags = /\/(?!.*(.).*\1)[dgimsuvy]*$/.test(p);
     const flags = hasFlags ? parts.pop() : '';
     const rx = parts.slice(1, hasFlags ? undefined : -1).join('/');
     if (!rx || rx.length > 180) return false;
@@ -64,7 +68,7 @@
   };
 
   const sanitizeRules = list => {
-    if (!Array.isArray(list)) return DEFAULT_SITE_RULES.map(r => Object.assign({}, r));
+    if (!Array.isArray(list)) return cloneDefaultRules();
     const out = [];
     for (let i = 0; i < list.length && out.length < 200; i++) {
       const r = list[i];
@@ -84,35 +88,35 @@
     if (powerToggleBtn) {
       powerToggleBtn.classList.toggle('off', !addonEnabled);
       powerToggleBtn.textContent = addonEnabled ? '⏻ ON' : '⏻ OFF';
+      powerToggleBtn.setAttribute('aria-pressed', String(addonEnabled));
     }
     renderCurrentSiteBar();
   };
 
-  if (powerToggleBtn) {
-    powerToggleBtn.addEventListener('click', () => {
-      addonEnabled = !addonEnabled;
-      renderPower();
-      storageSet({ mvc_addon_enabled: addonEnabled }, () => {
-        showStatus(addonEnabled ? '⚡ Extension Enabled on all tabs!' : '⏸️ Extension Paused globally', !addonEnabled);
-      });
-    });
-  }
+  powerToggleBtn?.addEventListener('click', async () => {
+    addonEnabled = !addonEnabled;
+    renderPower();
+    if (await storageSet({ mvc_addon_enabled: addonEnabled })) {
+      showStatus(addonEnabled ? '⚡ Extension Enabled on all tabs!' : '⏸️ Extension Paused globally', !addonEnabled);
+    }
+  });
 
-  document.querySelectorAll('#liveSpeedDeck .deck-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (!addonEnabled) {
-        showStatus('Enable ⏻ ON first to control media', true);
-        return;
-      }
-      const action = btn.dataset.cmd;
-      const val = btn.dataset.val !== undefined ? parseFloat(btn.dataset.val) : null;
-      const cmd = { id: `${Date.now()}_${++cmdSeq}`, ts: Date.now(), action, val };
-      storageSet({ mvc_popup_cmd: cmd }, () => {
-        showStatus(action === 'toggleHide'
-          ? '👀 Show/Hide ready — return to video tab!'
-          : `⚡ Sent ${btn.textContent.trim()} to active player`);
-      });
-    });
+  liveSpeedDeck?.addEventListener('click', async e => {
+    const btn = e.target.closest('.deck-btn[data-cmd]');
+    if (!btn) return;
+    if (!addonEnabled) {
+      showStatus('Enable ⏻ ON first to control media', true);
+      return;
+    }
+    const action = btn.dataset.cmd;
+    const val = btn.dataset.val !== undefined ? parseFloat(btn.dataset.val) : null;
+    const id = typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}_${++cmdSeq}`;
+    const cmd = { id, ts: Date.now(), action, val };
+    if (await storageSet({ mvc_popup_cmd: cmd })) {
+      showStatus(action === 'toggleHide'
+        ? '👀 Show/Hide ready — return to video tab!'
+        : `⚡ Sent ${btn.textContent.trim()} to active player`);
+    }
   });
 
   /* ==================== 2. 1-TAP CURRENT SITE BAR ==================== */
@@ -153,28 +157,31 @@
 
     if (isExactDis) {
       curSiteToggleBtn.textContent = '✅ Enable';
-      curSiteToggleBtn.className = 'site-bar-btn ok';
+      curSiteToggleBtn.classList.remove('danger');
+      curSiteToggleBtn.classList.add('ok');
       curSiteToggleBtn.title = `Re-enable OVC on ${host}`;
     } else if (isRuleDis) {
       curSiteToggleBtn.textContent = '🚫 Rule Off';
-      curSiteToggleBtn.className = 'site-bar-btn ok';
+      curSiteToggleBtn.classList.remove('danger');
+      curSiteToggleBtn.classList.add('ok');
       curSiteToggleBtn.title = parentRule
         ? `Disabled by parent rule "${parentRule.pattern}" — click to edit in Sites tab`
         : 'Disabled by a Site Rule — click to edit in Sites tab';
     } else {
       curSiteToggleBtn.textContent = '🚫 Disable';
-      curSiteToggleBtn.className = 'site-bar-btn danger';
+      curSiteToggleBtn.classList.remove('ok');
+      curSiteToggleBtn.classList.add('danger');
       curSiteToggleBtn.title = `Disable OVC on ${host}`;
     }
 
     curSitePinBtn.textContent = isPinned ? `📌 ${Number(exactRule.speed).toFixed(2)}×` : `⚡ Pin ${rateNum.toFixed(2)}×`;
-    curSitePinBtn.className = 'site-bar-btn' + (isPinned ? ' ok' : '');
+    curSitePinBtn.classList.toggle('ok', isPinned);
     curSitePinBtn.title = isPinned
       ? `Click to unpin ${Number(exactRule.speed).toFixed(2)}× for ${host}`
       : `Always start ${host} at ${rateNum.toFixed(2)}×`;
   };
 
-  curSiteToggleBtn?.addEventListener('click', () => {
+  curSiteToggleBtn?.addEventListener('click', async () => {
     const host = (activeSite?.host || '').toLowerCase();
     if (!host) return;
     const idx = siteRules.findIndex(r => r.pattern.toLowerCase() === host);
@@ -182,22 +189,23 @@
       siteRules.splice(idx, 1);
       if (activeSite) activeSite.disabled = false;
       renderCurrentSiteBar();
-      storageSet({ mvc_addon_site_rules: siteRules }, () => showStatus(`✅ Re-enabled OVC on ${host}`));
+      if (await storageSet({ mvc_addon_site_rules: siteRules })) showStatus(`✅ Re-enabled OVC on ${host}`);
       return;
     }
     const broader = idx === -1 ? findMatchingHostRule(host) : null;
     if (idx === -1 && addonEnabled && (Boolean(broader && broader.enabled === false) || Boolean(activeSite?.disabled))) {
-      openFullSettings('sites');
+      await openFullSettings('sites');
       return;
     }
-    if (idx !== -1) siteRules[idx] = { pattern: host, enabled: false, speed: null };
-    else siteRules.unshift({ pattern: host, enabled: false, speed: null });
+    const entry = { pattern: host, enabled: false, speed: null };
+    if (idx !== -1) siteRules.splice(idx, 1);
+    siteRules.unshift(entry);
     if (activeSite) activeSite.disabled = true;
     renderCurrentSiteBar();
-    storageSet({ mvc_addon_site_rules: siteRules }, () => showStatus(`🚫 Disabled OVC on ${host}`));
+    if (await storageSet({ mvc_addon_site_rules: siteRules })) showStatus(`🚫 Disabled OVC on ${host}`);
   });
 
-  curSitePinBtn?.addEventListener('click', () => {
+  curSitePinBtn?.addEventListener('click', async () => {
     const host = (activeSite?.host || '').toLowerCase();
     if (!host) return;
     const rateNum = Number.isFinite(Number(activeSite?.rate))
@@ -207,53 +215,50 @@
     if (idx !== -1 && siteRules[idx].enabled !== false && Number.isFinite(Number(siteRules[idx].speed))) {
       siteRules.splice(idx, 1);
       renderCurrentSiteBar();
-      storageSet({ mvc_addon_site_rules: siteRules }, () => showStatus(`🗑️ Unpinned speed rule for ${host}`));
+      if (await storageSet({ mvc_addon_site_rules: siteRules })) showStatus(`🗑️ Unpinned speed rule for ${host}`);
     } else {
       const entry = { pattern: host, enabled: true, speed: rateNum };
-      if (idx !== -1) siteRules[idx] = entry;
-      else siteRules.unshift(entry);
+      if (idx !== -1) siteRules.splice(idx, 1);
+      siteRules.unshift(entry);
       renderCurrentSiteBar();
-      storageSet({ mvc_addon_site_rules: siteRules }, () => showStatus(`⚡ Pinned ${rateNum.toFixed(2)}× for ${host}`));
+      if (await storageSet({ mvc_addon_site_rules: siteRules })) showStatus(`⚡ Pinned ${rateNum.toFixed(2)}× for ${host}`);
     }
   });
 
   /* ==================== 3. OPEN FULL SETTINGS PAGE (ZERO EXTRA PERMISSIONS) ==================== */
-  const openFullSettings = tab => {
-    const launch = () => {
-      if (extApi?.runtime?.openOptionsPage) {
-        try {
-          const p = extApi.runtime.openOptionsPage();
-          if (p && typeof p.then === 'function') p.then(() => { try { window.close(); } catch {} }, () => {});
-          else { try { window.close(); } catch {} }
-          return;
-        } catch {}
-      }
-      const hash = tab ? `#${tab}` : '';
-      const url = extApi?.runtime?.getURL ? extApi.runtime.getURL(`options.html${hash}`) : `options.html${hash}`;
-      window.open(url, '_blank', 'noopener,noreferrer');
-    };
-    if (tab) storageSet({ mvc_options_tab: { tab, ts: Date.now() } }, launch);
-    else launch();
+  const openFullSettings = async tab => {
+    if (tab) await storageSet({ mvc_options_tab: { tab, ts: Date.now() } });
+    if (extApi?.runtime?.openOptionsPage) {
+      try {
+        await extApi.runtime.openOptionsPage();
+        try { window.close(); } catch {}
+        return;
+      } catch {}
+    }
+    const hash = tab ? `#${tab}` : '';
+    const url = extApi?.runtime?.getURL ? extApi.runtime.getURL(`options.html${hash}`) : `options.html${hash}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  openSettingsBtn?.addEventListener('click', () => openFullSettings(null));
-  document.querySelectorAll('.jump-btn[data-tab]').forEach(btn => {
-    btn.addEventListener('click', () => openFullSettings(btn.dataset.tab));
+  openSettingsBtn?.addEventListener('click', () => { openFullSettings(null); });
+  jumpRow?.addEventListener('click', e => {
+    const btn = e.target.closest('.jump-btn[data-tab]');
+    if (btn) openFullSettings(btn.dataset.tab);
   });
 
   /* ==================== 4. ULTRA-LIGHT INITIAL HYDRATION (3 KEYS ONLY) ==================== */
-  storageGet(['mvc_addon_enabled', 'mvc_active_site', 'mvc_addon_site_rules'], res => {
-    const r = res || {};
+  (async () => {
+    const r = await storageGet(['mvc_addon_enabled', 'mvc_active_site', 'mvc_addon_site_rules']);
     addonEnabled = r.mvc_addon_enabled !== false;
     activeSite = (r.mvc_active_site && typeof r.mvc_active_site === 'object') ? r.mvc_active_site : null;
     siteRules = Array.isArray(r.mvc_addon_site_rules)
       ? sanitizeRules(r.mvc_addon_site_rules)
-      : DEFAULT_SITE_RULES.map(x => Object.assign({}, x));
+      : cloneDefaultRules();
     renderPower();
-  });
+  })();
 
-  extApi?.storage?.onChanged?.addListener?.((changes, area) => {
-    if (area !== 'local' && area) return;
+  (storeApi?.onChanged ?? extApi?.storage?.onChanged)?.addListener?.((changes, area) => {
+    if (area && area !== 'local') return;
     if (changes.mvc_active_site !== undefined) {
       activeSite = (changes.mvc_active_site.newValue && typeof changes.mvc_active_site.newValue === 'object')
         ? changes.mvc_active_site.newValue

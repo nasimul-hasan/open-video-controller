@@ -2,15 +2,15 @@
   'use strict';
 
   const ctrl = window.__mvcCtrl;
-  const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+  const api = globalThis.browser ?? globalThis.chrome ?? null;
   const storeApi = api?.storage?.local;
   if (!ctrl || !storeApi || typeof ctrl._getStyles !== 'function') return;
 
   const DEFAULT_STYLE = { theme: 'dewdrop', dockSize: 'default', skipIcons: 'mono' };
-  let curStyle = Object.assign({}, DEFAULT_STYLE);
+  let curStyle = { ...DEFAULT_STYLE };
   let curCustomCss = '';
 
-  const ROOT = '.mvc-ui-wrap,.mvc-menu,.mvc-toast,.mvc-speed-toast';
+  const ROOT = '.mvc-ui-wrap,.mvc-menu,.mvc-toast';
   const P = '.mvc-ui-wrap .mvc-panel';
   const M = '.mvc-menu.mvc-menu';
   const NO_RIM = '--mvc-rim-op:0;';
@@ -92,10 +92,9 @@
       `--mvc-speed-bd:.5px solid rgba(229,192,123,.32);` +
       `--mvc-card-bg:rgba(255,255,255,.04);--mvc-card-bd:rgba(229,192,123,.14);` +
       `--mvc-tab-active-bg:linear-gradient(180deg,rgba(229,192,123,.32) 0%,rgba(161,115,44,.24) 100%);` +
-      `--mvc-toast-bg:linear-gradient(170deg,rgba(24,24,28,.88) 0%,rgba(12,12,15,.94) 100%);` +
-      `--mvc-hud-bg:linear-gradient(170deg,rgba(24,24,28,.84) 0%,rgba(12,12,15,.92) 100%);--mvc-hud-fg:#fef3c7}`,
+      `--mvc-toast-bg:linear-gradient(170deg,rgba(24,24,28,.88) 0%,rgba(12,12,15,.94) 100%)}`,
 
-    ceramic: `${ROOT}{${NO_RIM}` +
+    ceramic: `${ROOT}{${NO_RIM}--mvc-scheme:light;color-scheme:light;` +
       `--mvc-accent:#0284c7;--mvc-accent-hi:#0369a1;--mvc-accent-deep:#0369a1;--mvc-cta-fg:#ffffff;` +
       `--mvc-accent-subtle:rgba(2,132,199,.14);--mvc-accent-border:rgba(2,132,199,.42);` +
       `--mvc-mint:#16a34a;--mvc-text:#0f172a;--mvc-muted:#475569;` +
@@ -122,12 +121,13 @@
       `--mvc-tab-active-bg:#ffffff;--mvc-tab-active-fg:#0f172a;` +
       `--mvc-inp-bg:#ffffff;--mvc-opt-bg:#ffffff;--mvc-opt-fg:#0f172a;` +
       `--mvc-track-bg:rgba(15,23,42,.16);--mvc-thumb-bg:#ffffff;--mvc-sw-off:rgba(15,23,42,.22);` +
-      `--mvc-toast-bg:rgba(255,255,255,.94);--mvc-hud-bg:rgba(255,255,255,.94);--mvc-hud-fg:#0f172a;--mvc-snap-fg:#b45309;--mvc-snap-bd:rgba(217,119,6,.76);` +
+      `--mvc-toast-bg:rgba(255,255,255,.94);` +
       `--mvc-danger-fg:#be123c;--mvc-danger-bg:rgba(225,29,72,.10);--mvc-danger-bd:rgba(225,29,72,.28);` +
       `--mvc-skip-rw-bg:rgba(255,241,242,.92);--mvc-skip-fw-bg:rgba(240,249,255,.92);` +
-      `--mvc-skip-rw-fg:#be123c;--mvc-skip-fw-fg:#0369a1}` +
-      `${M} button.mvc-btn-mint{color:#fff}` +
-      `.mvc-speed-toast{text-shadow:none;box-shadow:0 6px 12px rgba(15,23,42,.18),0 0 0 .75px rgba(15,23,42,.14)}`,
+      `--mvc-skip-rw-fg:#be123c;--mvc-skip-fw-fg:#0369a1;` +
+      `--mvc-fine-sm-bg:linear-gradient(180deg,rgba(224,242,254,.96) 0%,rgba(186,230,253,.74) 100%);--mvc-fine-sm-hover:#bae6fd;--mvc-fine-sm-bd:rgba(2,132,199,.38);--mvc-fine-sm-fg:#0369a1;` +
+      `--mvc-fine-lg-bg:linear-gradient(180deg,rgba(254,243,199,.96) 0%,rgba(253,230,138,.74) 100%);--mvc-fine-lg-hover:#fde68a;--mvc-fine-lg-bd:rgba(217,119,6,.38);--mvc-fine-lg-fg:#b45309}` +
+      `${M} button.mvc-btn-mint{color:#fff}`,
 
     cinema: `${ROOT}{${NO_RIM}` +
       `--mvc-accent:#f59e0b;--mvc-accent-hi:#fcd34d;--mvc-accent-deep:#d97706;--mvc-cta-fg:#181104;` +
@@ -149,7 +149,7 @@
       `--mvc-speed-bd:.5px solid rgba(255,255,255,.20);` +
       `--mvc-card-bg:rgba(255,255,255,.035);--mvc-card-bd:rgba(255,255,255,.10);` +
       `--mvc-tab-active-bg:rgba(245,158,11,.28);` +
-      `--mvc-toast-bg:rgba(18,18,21,.90);--mvc-hud-bg:rgba(18,18,21,.86);--mvc-hud-fg:#fcd34d}`,
+      `--mvc-toast-bg:rgba(18,18,21,.90)}`,
 
     aurora: `${ROOT}{${NO_RIM}` +
       `--mvc-accent:#2dd4bf;--mvc-accent-hi:#99f6e4;--mvc-accent-deep:#0d9488;--mvc-cta-fg:#042420;` +
@@ -174,8 +174,7 @@
       `--mvc-tab-active-bg:linear-gradient(135deg,rgba(45,212,191,.44) 0%,rgba(13,148,136,.36) 100%);` +
       `--mvc-skip-rw-bg:linear-gradient(170deg,rgba(62,32,20,.78) 0%,rgba(28,14,10,.86) 100%);--mvc-skip-rw-fg:#ffedd5;` +
       `--mvc-skip-fw-bg:linear-gradient(170deg,rgba(14,52,48,.78) 0%,rgba(8,26,24,.86) 100%);--mvc-skip-fw-fg:#ccfbf1;` +
-      `--mvc-toast-bg:linear-gradient(165deg,rgba(14,30,40,.84) 0%,rgba(8,16,24,.90) 100%);` +
-      `--mvc-hud-bg:linear-gradient(165deg,rgba(14,30,40,.80) 0%,rgba(8,18,26,.88) 100%);--mvc-hud-fg:#99f6e4}`,
+      `--mvc-toast-bg:linear-gradient(165deg,rgba(14,30,40,.84) 0%,rgba(8,16,24,.90) 100%)}`,
 
     classic: `${ROOT}{${NO_RIM}` +
       `--mvc-accent:#38bdf8;--mvc-accent-hi:#70d7ff;--mvc-accent-deep:#0a58b4;` +
@@ -202,14 +201,38 @@
       const d = String(rawDom || '').trim().replace(/^www\./, '').toLowerCase();
       return Boolean(d && (norm === d || norm.endsWith('.' + d)));
     };
-    const rx = /:root\[style\*='--(?:mvc|vsc)-domain:\s*"([^"]+)"'\]([^{]*)\{/g;
+    const rx = /:root\[style\*=(['"])--(?:mvc|vsc)-domain:\s*(["'])([^"']+)\2\1\]([^{]*)\{/g;
     let out = '', pos = 0, m;
     while ((m = rx.exec(css))) {
-      out += css.slice(pos, m.index);
+      const seg = css.slice(pos, m.index);
+      if (seg.lastIndexOf('/*') > seg.lastIndexOf('*/')) {
+        const endC = css.indexOf('*/', m.index);
+        if (endC === -1) break;
+        out += css.slice(pos, endC + 2);
+        pos = endC + 2;
+        rx.lastIndex = pos;
+        continue;
+      }
+      out += seg;
       const bodyStart = rx.lastIndex;
       let depth = 1, i = bodyStart;
       while (i < css.length && depth > 0) {
         const ch = css[i];
+        if (ch === '/' && css[i + 1] === '*') {
+          const end = css.indexOf('*/', i + 2);
+          i = end === -1 ? css.length : end + 2;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          const q = ch;
+          i++;
+          while (i < css.length && css[i] !== q) {
+            if (css[i] === '\\' && i + 1 < css.length) i += 2;
+            else i++;
+          }
+          if (i < css.length) i++;
+          continue;
+        }
         if (ch === '{') depth++;
         else if (ch === '}') depth--;
         i++;
@@ -220,8 +243,8 @@
         break;
       }
       const body = css.slice(bodyStart, i - 1);
-      if (matchesDomain(m[1])) {
-        out += `${m[2].trim() || ':root'}{${body}}`;
+      if (matchesDomain(m[3])) {
+        out += `${m[4].trim() || ':root'}{${body}}`;
       }
       pos = i;
       rx.lastIndex = i;
@@ -232,8 +255,8 @@
 
   const buildExtraCss = () => {
     const parts = [];
-    const t = curStyle.theme in THEMES ? curStyle.theme : 'dewdrop';
-    const sz = curStyle.dockSize in SIZES ? curStyle.dockSize : 'default';
+    const t = Object.hasOwn(THEMES, curStyle.theme) ? curStyle.theme : 'dewdrop';
+    const sz = Object.hasOwn(SIZES, curStyle.dockSize) ? curStyle.dockSize : 'default';
     if (THEMES[t]) parts.push(THEMES[t]);
     if (SIZES[sz]) parts.push(SIZES[sz]);
     if (curStyle.skipIcons === 'tint') {
@@ -252,30 +275,18 @@
   };
 
   const refreshStyles = () => {
-    const oldSheet = ctrl._sharedSheet;
-    if (oldSheet && document.adoptedStyleSheets) {
-      try { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== oldSheet); } catch {}
+    if (typeof ctrl._refreshStyles === 'function') {
+      ctrl._refreshStyles(true);
+      return;
     }
-    document.getElementById('mvc-styles')?.remove();
-    const fsRoot = ctrl._fsLayer?.getRootNode?.();
-    if (fsRoot && fsRoot !== document) {
-      if (oldSheet && fsRoot.adoptedStyleSheets) {
-        try { fsRoot.adoptedStyleSheets = fsRoot.adoptedStyleSheets.filter(s => s !== oldSheet); } catch {}
-      }
-      fsRoot.querySelector?.('#mvc-styles')?.remove();
+    const css = ctrl._getStyles();
+    if (ctrl._sharedSheet && typeof ctrl._sharedSheet.replaceSync === 'function') {
+      try { ctrl._sharedSheet.replaceSync(css); } catch {}
     }
-    const wrapRoot = ctrl.ui?.wrap?.getRootNode?.();
-    if (wrapRoot && wrapRoot !== document && wrapRoot !== fsRoot) {
-      if (oldSheet && wrapRoot.adoptedStyleSheets) {
-        try { wrapRoot.adoptedStyleSheets = wrapRoot.adoptedStyleSheets.filter(s => s !== oldSheet); } catch {}
-      }
-      wrapRoot.querySelector?.('#mvc-styles')?.remove();
-    }
-    ctrl._sharedSheet = null;
+    const docStyle = document.getElementById('mvc-styles');
+    if (docStyle) docStyle.textContent = css;
     if (ctrl.isUIBuilt) {
       ctrl.injectStyles();
-      if (ctrl._fsLayer?.isConnected) ctrl.ensureContainerStyles(ctrl._fsLayer);
-      if (ctrl.ui?.wrap?.isConnected) ctrl.ensureContainerStyles(ctrl.ui.wrap);
       ctrl._panelMeasured = false;
       if (ctrl.activeVideo) ctrl.positionOnVideo();
     }
@@ -286,8 +297,8 @@
     if (nextStyle && typeof nextStyle === 'object') {
       const rawTheme = nextStyle.theme === 'bubbles' ? 'dewdrop' : nextStyle.theme;
       const merged = {
-        theme: (typeof rawTheme === 'string' && rawTheme in THEMES) ? rawTheme : 'dewdrop',
-        dockSize: (typeof nextStyle.dockSize === 'string' && nextStyle.dockSize in SIZES) ? nextStyle.dockSize : 'default',
+        theme: (typeof rawTheme === 'string' && Object.hasOwn(THEMES, rawTheme)) ? rawTheme : 'dewdrop',
+        dockSize: (typeof nextStyle.dockSize === 'string' && Object.hasOwn(SIZES, nextStyle.dockSize)) ? nextStyle.dockSize : 'default',
         skipIcons: nextStyle.skipIcons === 'tint' ? 'tint' : 'mono'
       };
       if (merged.theme !== curStyle.theme || merged.dockSize !== curStyle.dockSize || merged.skipIcons !== curStyle.skipIcons) {
@@ -305,26 +316,20 @@
     if (changed) refreshStyles();
   };
 
-  try {
-    const p = storeApi.get(['mvc_addon_style', 'mvc_addon_custom_css']);
-    if (p && typeof p.then === 'function') {
-      p.then(res => applyStyleAndCss(res?.mvc_addon_style, res?.mvc_addon_custom_css), () => {});
-    } else {
-      storeApi.get(['mvc_addon_style', 'mvc_addon_custom_css'], res => applyStyleAndCss(res?.mvc_addon_style, res?.mvc_addon_custom_css));
-    }
-  } catch {}
+  Promise.resolve()
+    .then(() => storeApi.get(['mvc_addon_style', 'mvc_addon_custom_css']))
+    .then(res => applyStyleAndCss(res?.mvc_addon_style, res?.mvc_addon_custom_css))
+    .catch(() => {});
 
-  if (api?.storage?.onChanged) {
-    api.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' && area) return;
-      const hasStyle = Boolean(changes.mvc_addon_style);
-      const hasCss = Boolean(changes.mvc_addon_custom_css);
-      if (hasStyle || hasCss) {
-        applyStyleAndCss(
-          hasStyle ? changes.mvc_addon_style.newValue : undefined,
-          hasCss ? (changes.mvc_addon_custom_css.newValue || '') : undefined
-        );
-      }
-    });
-  }
+  (storeApi.onChanged ?? api.storage?.onChanged)?.addListener?.((changes, area) => {
+    if (area && area !== 'local') return;
+    const hasStyle = Boolean(changes.mvc_addon_style);
+    const hasCss = Boolean(changes.mvc_addon_custom_css);
+    if (hasStyle || hasCss) {
+      applyStyleAndCss(
+        hasStyle ? changes.mvc_addon_style.newValue : undefined,
+        hasCss ? (changes.mvc_addon_custom_css.newValue || '') : undefined
+      );
+    }
+  });
 })();
